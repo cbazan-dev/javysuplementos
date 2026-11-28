@@ -4,11 +4,11 @@ Contexto para **Codex**. Lee esto antes de trabajar.
 
 ## Tu rama
 
-- Trabaja siempre en la rama **`codex`**.
-- Guarda tus cambios con el comando **`guardar`** (commit + push a `codex`; nunca toca `main`).
+- Trabaja siempre en la rama **`dev`**, compartida con Claude Code.
+- Guarda tus cambios con el comando **`guardar`** (commit + push a `dev`; nunca toca `main`).
   Equivale a `bash scripts/guardar.sh "<mensaje>"`.
 - Revisa el estado de las ramas con **`estado-ramas`** (`bash scripts/estado-ramas.sh`).
-- **Nunca** hagas push directo a `main`. A producción se llega por Pull Request `codex → main`
+- **Nunca** hagas push directo a `main`. A producción se llega por Pull Request `dev → main`
   aprobado por el dueño.
 
 ## Contexto del proyecto

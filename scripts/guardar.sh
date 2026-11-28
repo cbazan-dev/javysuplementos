@@ -2,7 +2,7 @@
 # guardar.sh — Guarda tus cambios: commit + push a TU rama de desarrollo.
 # Nunca toca 'main' (a producción solo se llega por Pull Request aprobado).
 # Uso: bash scripts/guardar.sh "descripción clara del cambio"
-set -u
+set -euo pipefail
 
 msg="${*:-}"
 rama="$(git branch --show-current 2>/dev/null || true)"
@@ -14,22 +14,14 @@ fi
 
 if [ "$rama" = "main" ]; then
   echo "🚫 Estás en 'main'. A producción solo se llega por Pull Request aprobado."
-  echo "   Cambia a tu rama de desarrollo (claude o codex) y vuelve a intentar."
+  echo "   Cambia a la rama dev y vuelve a intentar."
   exit 1
 fi
 
-case "$rama" in
-  claude|codex) ;;
-  *)
-    echo "⚠️  Estás en la rama '$rama', que no es una rama de desarrollo conocida (claude/codex)."
-    printf "¿Guardar igual en '%s'? [s/N] " "$rama"
-    read -r resp
-    case "$resp" in
-      s|S|si|Si|SI|y|Y) ;;
-      *) echo "Cancelado."; exit 1 ;;
-    esac
-    ;;
-esac
+if [ "$rama" != "dev" ]; then
+  echo "❌ La rama de trabajo es dev. Cambia a dev antes de guardar."
+  exit 1
+fi
 
 if [ -z "$msg" ]; then
   echo "❌ Falta el mensaje de commit."
@@ -61,11 +53,10 @@ fi
 # nuevos sin rastrear (git diff no los ve) y creía que "no había cambios".
 git add -A
 if git diff --cached --quiet; then
-  echo "ℹ️  No hay cambios para guardar. Nada que commitear."
-  exit 0
+  echo "ℹ️  No hay cambios nuevos para commitear."
+else
+  git commit -m "$msg"
 fi
-
-git commit -m "$msg"
 
 echo "→ Subiendo a origin/$rama…"
 git push origin "$rama"

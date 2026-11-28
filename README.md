@@ -6,7 +6,7 @@ manual, por chat.
 
 > Este `README.md` es la **fuente de verdad** del contexto del proyecto. Los archivos `CLAUDE.md`
 > (para Claude Code) y `AGENTS.md` (para Codex) son envoltorios finos que apuntan aquí y solo
-> definen en qué rama trabaja cada herramienta.
+> indican que ambas herramientas trabajan en `dev`.
 
 ---
 
@@ -16,11 +16,12 @@ manual, por chat.
 - **Backend:** Supabase (PostgreSQL + Auth + Storage de imágenes).
 - **Producción:** GitHub Pages servido tras **Cloudflare** (proxy) → `https://javysuplementos.com`
   (DNS, cabeceras de seguridad, rate-limit y Turnstile en [`docs/seguridad-cloudflare.md`](docs/seguridad-cloudflare.md)).
-- **Previews:** Vercel despliega automáticamente las ramas de desarrollo (puede tener password
+- **Previews:** Vercel despliega automáticamente la rama `dev` (puede tener password
   protection → da 401 al acceder desde afuera).
 - **Sin** linter, formatter ni tests. La única automatización es
   `.github/workflows/regenerar-catalogo.yml`, que cada noche regenera el HTML estático del
-  catálogo desde Supabase y abre un PR a `main` (nunca commitea directo, y aborta si alguna
+  catálogo desde Supabase, guarda los cambios en `dev` y abre un PR `dev → main` si hace falta.
+  Aborta si alguna
   página fuese a desaparecer: esas bajas necesitan un 301 manual en Cloudflare).
 
 ---
@@ -30,14 +31,18 @@ manual, por chat.
 | Rama | Rol |
 |---|---|
 | `main` | **Producción** (GitHub Pages). Solo se llega por Pull Request aprobado. **Nunca** push directo. |
-| `claude` | Rama de desarrollo persistente para el trabajo con **Claude Code**. |
-| `codex` | Rama de desarrollo persistente para el trabajo con **Codex**. |
+| `dev` | Desarrollo compartido por **Codex**, **Claude Code** y la regeneración del catálogo. |
 
-- Cada herramienta **commitea y pushea solo a su rama** (con `/guardar`).
-- A producción: Pull Request `claude → main` o `codex → main`, aprobado por el dueño.
-- Para que las dos ramas de desarrollo no diverjan, después de cada merge a `main` conviene
-  actualizarlas con `git merge origin/main`. Usa `/estado-ramas` para ver cuánto está cada una
-  "detrás de main".
+- Se mantienen únicamente `main` y `dev`, tanto en local como en `origin`.
+- Ambas herramientas **commitean y pushean a `dev`** (con `/guardar`). Antes de trabajar,
+  ejecuta `git fetch origin` y, desde `dev`, `git pull --ff-only origin dev` con la carpeta limpia.
+  Coordina las ediciones cuando ambas herramientas usen la misma carpeta.
+- A producción: Pull Request `dev → main`, aprobado por el dueño. Revisa todos los cambios
+  incluidos en `dev`, también cuando el PR lo abra el bot del catálogo.
+- Conserva `dev` después del merge. Usa **Create a merge commit** al aprobar el PR para
+  conservar el historial de la rama compartida. Después incorpora `origin/main` en `dev`
+  con `git fetch origin`, `git merge origin/main` y `git push origin dev`.
+- `/estado-ramas` compara `main` y `dev` con `origin` y muestra si falta incorporar producción.
 
 ---
 
