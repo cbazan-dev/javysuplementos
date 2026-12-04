@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # estado-ramas.sh — Muestra el estado de las ramas de desarrollo.
-# Para cada rama (main, claude, codex) dice si está al día, por subir o por
+# Para cada rama (main, dev) dice si está al día, por subir o por
 # bajar respecto a origin, y cuánto está "detrás de main".
 # Uso: bash scripts/estado-ramas.sh
 set -u
 
-RAMAS="main claude codex"
+RAMAS="main dev"
 actual="$(git branch --show-current 2>/dev/null || true)"
 
 echo "Actualizando referencias de origin…"

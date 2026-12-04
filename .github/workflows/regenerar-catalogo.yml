@@ -9,7 +9,7 @@
 # anónimo). Si algún día esa config sale del repo, este workflow deja de
 # funcionar y hay que pasarle las credenciales por `secrets`.
 #
-# Abre un PR en vez de commitear directo a main, por la regla del proyecto
+# Guarda en dev y abre un PR dev → main, por la regla del proyecto
 # ("a producción se llega por Pull Request", CLAUDE.md). El retraso no afecta al
 # visitante: js/categoria.js hidrata precios y disponibilidad en el cliente. Lo
 # que espera al merge es el HTML que leen Google y el scraper de WhatsApp.
@@ -26,7 +26,8 @@ permissions:
   contents: write
   pull-requests: write
 
-# Dos corridas a la vez pelearían por la misma rama de salida.
+# Serializa las corridas del catálogo. El push normal detecta si otra persona
+# actualizó dev durante la regeneración y evita sobrescribir su trabajo.
 concurrency:
   group: regenerar-catalogo
   cancel-in-progress: false
@@ -37,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: dev
 
       - uses: actions/setup-node@v4
         with:
@@ -81,26 +82,31 @@ jobs:
             git diff --cached --stat
           fi
 
-      - name: Abrir PR con la regeneración
+      - name: Guardar la regeneración en dev
         if: steps.diff.outputs.hay_cambios == 'true'
-        uses: peter-evans/create-pull-request@v7
-        with:
-          branch: bot/regenerar-catalogo
-          base: main
-          # Una sola rama reutilizada: las corridas siguientes actualizan el PR
-          # abierto en vez de acumular uno por noche.
-          title: "Regenera el catálogo estático desde Supabase"
-          commit-message: "Regenera el catálogo estático desde Supabase"
-          body: |
-            Regeneración automática de `scripts/generate-pages.mjs`.
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Regenera el catálogo estático desde Supabase"
+          git push origin HEAD:dev
 
-            Ninguna página desaparece (si alguna lo hiciera, el job habría fallado
-            antes de llegar acá: las bajas necesitan un 301 manual en Cloudflare).
+      - name: Asegurar PR de dev a main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if git diff --quiet origin/main HEAD; then
+            echo "dev y main tienen el mismo contenido."
+            exit 0
+          fi
 
-            Revisar el diff y mergear para que Pages publique.
-          add-paths: |
-            producto
-            categoria
-            js/product-urls.js
-            sitemap.xml
-          delete-branch: false
+          abiertos=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head dev \
+            --state open --json number --jq 'length')
+          if [ "$abiertos" -gt 0 ]; then
+            echo "El PR dev → main ya incluye los cambios de dev."
+            exit 0
+          fi
+
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head dev \
+            --title "Publica los cambios de dev" \
+            --body "Incluye todos los cambios pendientes de dev y la regeneración del catálogo. Revisar el diff completo y aprobar con Create a merge commit para publicar en GitHub Pages. Conservar dev después del merge. Las bajas de páginas necesitan su redirección 301 manual en Cloudflare."

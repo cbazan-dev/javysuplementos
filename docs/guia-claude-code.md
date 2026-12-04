@@ -138,7 +138,7 @@ levanta en background.
 
 ## 8. Buenas prácticas del proyecto (recordatorios)
 
-- Cada herramienta trabaja en su rama: **`claude`** (Claude Code) y **`codex`** (Codex).
+- Claude Code y Codex trabajan en **`dev`**, la rama compartida de desarrollo.
   A `main` solo por PR aprobado. Guarda con `/guardar`; revisa estado con `/estado-ramas`.
 - Imágenes nuevas en **WebP** cuando se pueda.
 - Texto de usuario/BD al DOM: siempre con **`escapeHTML()`**.

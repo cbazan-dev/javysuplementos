@@ -4,10 +4,10 @@ Contexto para **Claude Code**. Lee esto antes de trabajar.
 
 ## Tu rama
 
-- Trabaja siempre en la rama **`claude`**.
-- Guarda tus cambios con **`/guardar`** (hace commit + push a `claude`; nunca toca `main`).
+- Trabaja siempre en la rama **`dev`**, compartida con Codex.
+- Guarda tus cambios con **`/guardar`** (hace commit + push a `dev`; nunca toca `main`).
 - Revisa el estado de las ramas con **`/estado-ramas`**.
-- **Nunca** hagas push directo a `main`. A producción se llega por Pull Request `claude → main`
+- **Nunca** hagas push directo a `main`. A producción se llega por Pull Request `dev → main`
   aprobado por el dueño.
 
 ## Contexto del proyecto
