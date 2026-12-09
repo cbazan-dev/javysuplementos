@@ -1,8 +1,8 @@
 # Guía de Claude Code — Javy Suplementos
 
 Guía práctica para trabajar **en local** con Claude Code en este proyecto.
-Todo lo que está dentro de `.claude/` se sube al repo, así que estos atajos y
-configuraciones los tienen todos los que clonen el proyecto.
+Las carpetas `.claude/`, `.codex/` y `.agents/` son personales y están excluidas de
+Git. Los atajos de esta guía solo estarán disponibles si se configuran en el equipo.
 
 ---
 
@@ -16,8 +16,8 @@ code .
 # 2. En la terminal integrada, inicia Claude Code
 claude
 
-# 3. Trae lo último antes de trabajar (tu rama: claude para Claude, codex para Codex)
-git pull origin claude
+# 3. Con la carpeta limpia y en dev, trae lo último antes de trabajar
+git pull --ff-only origin dev
 ```
 
 > Para ver de un vistazo si tu rama está al día o tienes cambios por subir/bajar, usa

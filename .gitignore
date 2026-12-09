@@ -1,8 +1,11 @@
 # Servidor de preview local
 .preview-server.js
 
-# Worktrees de git (cada uno es una copia del repo, no se versiona)
-.claude/worktrees/
+# Herramientas y configuraciones personales (solo en local)
+/.agents/
+/.claude/
+/.codex/
+/.codex-remote-attachments/
 
 # Material de referencia local (handoff de diseño P-Boom)
 P-Boom Supplements Design System/
