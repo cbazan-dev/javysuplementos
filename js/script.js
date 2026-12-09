@@ -359,6 +359,19 @@ const HOME_GOALS = [
 // bloque de confianza, no un índice. El resto vive en el filtro del catálogo.
 const HOME_BRANDS_LIMIT = 8;
 
+// Archivos locales de los logos revisados. Una marca nueva conserva su nombre
+// hasta que tenga logo, sin perder el enlace a su catálogo filtrado.
+const HOME_BRAND_LOGOS = Object.freeze({
+  nutrex: { file: "nutrex.svg", width: 112 },
+  nutricost: { file: "nutricost.webp", width: 128 },
+  mutant: { file: "mutant.webp", width: 120 },
+  "optimum-nutrition": { file: "optimum-nutrition.svg", width: 136, white: true },
+  bsn: { file: "bsn.svg", width: 76 },
+  olympus: { file: "olympus.svg", width: 128 },
+  cellucor: { file: "cellucor.svg", width: 136, white: true },
+  "hi-tech-pharmaceuticals": { file: "hi-tech.png", width: 96 },
+});
+
 /* Las páginas /categoria/<slug>/ las genera scripts/generate-pages.mjs con un
    slug derivado del NOMBRE (slugTokens), no de la columna `slug` de Supabase
    (que usa prefijos fam-/tipo- y no coincide, ej. "fam-salud" -> "salud" en
@@ -586,12 +599,19 @@ function renderHomeBrands(products) {
   // prosa se queda sola a una columna en vez de dejar una caja vacía al lado.
   if (!brands.length) return;
 
-  grid.innerHTML = brands.map(([brand, count]) => `
-    <a class="home-brand" href="/catalogo/?marca=${encodeURIComponent(slugify(brand))}"
-       aria-label="${escapeHTML(`${brand}, ${count} producto${count === 1 ? "" : "s"}`)}">
-      <span class="home-brand__name">${escapeHTML(brand)}</span>
-      <span class="home-brand__count" aria-hidden="true">${count} producto${count === 1 ? "" : "s"}</span>
-    </a>`).join("");
+  grid.innerHTML = brands.map(([brand]) => {
+    const slug = slugify(brand);
+    const logo = Object.hasOwn(HOME_BRAND_LOGOS, slug) ? HOME_BRAND_LOGOS[slug] : null;
+    return `
+    <a class="home-brand${logo ? " home-brand--logo" : ""}" href="/catalogo/?marca=${encodeURIComponent(slug)}"
+       aria-label="${escapeHTML(`Ver productos de ${brand}`)}">
+      ${logo
+        ? `<img class="home-brand__logo${logo.white ? " home-brand__logo--white" : ""}"
+             src="/img/brands/${logo.file}" alt="${escapeHTML(brand)}"
+             style="--logo-width: ${logo.width}px" width="${logo.width}" height="44" loading="lazy" decoding="async">`
+        : `<span class="home-brand__name">${escapeHTML(brand)}</span>`}
+    </a>`;
+  }).join("");
   grid.closest(".home-about__brands")?.removeAttribute("hidden");
   document.getElementById("marcas")?.classList.add("home-about--with-brands");
 }

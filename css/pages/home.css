@@ -244,7 +244,6 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   min-height: 72px;
   padding: var(--sp-3) var(--sp-2);
   border: 1px solid var(--line);
@@ -275,9 +274,22 @@
   text-transform: uppercase;
 }
 
-.home-brand__count {
-  color: var(--muted-2);
-  font-size: 0.7rem;
+/* Fondo neutro para mantener los colores originales legibles en ambos temas.
+   La altura de las tarjetas se conserva; cada logo mantiene su proporción. */
+.home-brand--logo,
+.home-brand--logo:hover {
+  background: var(--blanco);
+}
+
+.home-brand__logo {
+  display: block;
+  width: min(100%, var(--logo-width));
+  height: 44px;
+  object-fit: contain;
+}
+
+.home-brand__logo--white {
+  filter: brightness(0);
 }
 
 .home-about__brands-link {

@@ -1,0 +1,62 @@
+{
+  "reviewed": "2026-12-08",
+  "sources": [
+    {
+      "name": "Nutrex Research",
+      "id": "nutrex",
+      "site": "https://nutrex.com/",
+      "asset": "https://nutrex.com/cdn/shop/t/199/assets/nutrex-logo-black.svg?v=74501852649346388011783630227",
+      "status": "Publicado en la web oficial"
+    },
+    {
+      "name": "Nutricost",
+      "id": "nutricost",
+      "site": "https://nutricost.com/",
+      "asset": "https://nutricost.com/cdn/shop/files/nutricost_logo_blue.png?v=1670446997",
+      "status": "Publicado en la web oficial"
+    },
+    {
+      "name": "Mutant",
+      "id": "mutant",
+      "site": "https://mutantnation.com/",
+      "asset": "https://mutantnation.com/cdn/shop/files/MUTANT_Logo-Horizontal-Black_Yellow-OL.png?v=1747144505",
+      "status": "Publicado en la web oficial"
+    },
+    {
+      "name": "Optimum Nutrition",
+      "id": "optimum-nutrition",
+      "site": "https://www.optimumnutrition.com/",
+      "asset": "https://www.optimumnutrition.com/cdn/shop/files/on-logo-white.svg?v=1743174124",
+      "status": "Publicado en la web oficial"
+    },
+    {
+      "name": "BSN",
+      "id": "bsn",
+      "site": "https://www.gobsn.com/",
+      "asset": "https://www.gobsn.com/cdn/shop/files/Group_259.svg?v=1761666159",
+      "status": "Publicado en la web oficial"
+    },
+    {
+      "name": "Olympus Supplements",
+      "id": "olympus",
+      "site": "https://olympussuppusa.com/",
+      "asset": "https://olympussuppusa.com/#logo",
+      "status": "Coincide con el envase; dominio pendiente de confirmación independiente",
+      "extraction": "Existing SVG symbol #logo in source; paths unchanged. Domain ownership not independently confirmed."
+    },
+    {
+      "name": "Cellucor",
+      "id": "cellucor",
+      "site": "https://cellucor.com/",
+      "asset": "https://cellucor.com/cdn/shop/files/logo-cellucor.svg?v=1775484785",
+      "status": "Publicado en la web oficial"
+    },
+    {
+      "name": "Hi-Tech Pharmaceuticals",
+      "id": "hi-tech",
+      "site": "https://hitechpharma.com/",
+      "asset": "https://hitechpharma.com/cdn/shop/files/htplogo2020.png?v=1615825019",
+      "status": "Publicado en la web oficial"
+    }
+  ]
+}
