@@ -11,13 +11,13 @@
    `pending` y solo viajan los campos que realmente tocó, para no pisar precios
    que ni miró.
    ============================================================================ */
-import { state, families, typesOf, matchesCategoryFilter } from "../state.js?v=adm-1e81a433";
-import { $, esc, ico, imgTag, pesoOpt, hasOffer, discountPct, isAvailable, missingInternalPrices, wireImageFallbacks } from "../helpers.js?v=adm-1e81a433";
-import { setView } from "../view.js?v=adm-1e81a433";
-import { confirmModal, toast } from "../ui.js?v=adm-1e81a433";
-import { reloadProducts } from "../data.js?v=adm-1e81a433";
-import { canWrite, canManagePricing } from "../permissions.js?v=adm-1e81a433";
-import { publishCatalog } from "../publishing.js?v=adm-1e81a433";
+import { state, families, typesOf, matchesCategoryFilter } from "../state.js?v=adm-3bce5b08";
+import { $, esc, ico, imgTag, pesoOpt, hasOffer, discountPct, isAvailable, missingInternalPrices, wireImageFallbacks } from "../helpers.js?v=adm-3bce5b08";
+import { setView } from "../view.js?v=adm-3bce5b08";
+import { confirmModal, toast } from "../ui.js?v=adm-3bce5b08";
+import { reloadProducts } from "../data.js?v=adm-3bce5b08";
+import { canWrite, canManagePricing } from "../permissions.js?v=adm-3bce5b08";
+import { publishCatalog } from "../publishing.js?v=adm-3bce5b08";
 
 /* Los tres precios, en un solo sitio: la tabla, las cards y el guardado leen de
    acá, así que sumar un cuarto precio sería tocar solo esta lista. */

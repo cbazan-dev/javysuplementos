@@ -5,20 +5,20 @@
    Mantiene un registro key → renderFn; las secciones piden re-render con
    requestRerender() en vez de llamarse entre sí.
    ============================================================================ */
-import { state } from "./state.js?v=adm-1e81a433";
-import { NAV } from "./config.js?v=adm-1e81a433";
-import { $, $$, esc, ico } from "./helpers.js?v=adm-1e81a433";
-import { showViewError } from "./view.js?v=adm-1e81a433";
-import { renderDashboard } from "./sections/dashboard.js?v=adm-1e81a433";
-import { renderProducts } from "./sections/products.js?v=adm-1e81a433";
-import { renderPricing } from "./sections/pricing.js?v=adm-1e81a433";
-import { renderHome } from "./sections/home.js?v=adm-1e81a433";
-import { renderCategories } from "./sections/categories.js?v=adm-1e81a433";
-import { renderAccess } from "./sections/access.js?v=adm-1e81a433";
-import { renderSettings } from "./sections/settings.js?v=adm-1e81a433";
-import { openProductDrawer } from "./drawers/product-drawer.js?v=adm-1e81a433";
-import { canWrite } from "./permissions.js?v=adm-1e81a433";
-import { renderUserChip } from "./user-chip.js?v=adm-1e81a433";
+import { state } from "./state.js?v=adm-3bce5b08";
+import { NAV } from "./config.js?v=adm-3bce5b08";
+import { $, $$, esc, ico } from "./helpers.js?v=adm-3bce5b08";
+import { showViewError } from "./view.js?v=adm-3bce5b08";
+import { renderDashboard } from "./sections/dashboard.js?v=adm-3bce5b08";
+import { renderProducts } from "./sections/products.js?v=adm-3bce5b08";
+import { renderPricing } from "./sections/pricing.js?v=adm-3bce5b08";
+import { renderHome } from "./sections/home.js?v=adm-3bce5b08";
+import { renderCategories } from "./sections/categories.js?v=adm-3bce5b08";
+import { renderAccess } from "./sections/access.js?v=adm-3bce5b08";
+import { renderSettings } from "./sections/settings.js?v=adm-3bce5b08";
+import { openProductDrawer } from "./drawers/product-drawer.js?v=adm-3bce5b08";
+import { canWrite } from "./permissions.js?v=adm-3bce5b08";
+import { renderUserChip } from "./user-chip.js?v=adm-3bce5b08";
 
 const renderers = {
   dashboard: renderDashboard, products: renderProducts, pricing: renderPricing,

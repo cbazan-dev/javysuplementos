@@ -5,10 +5,10 @@
    sin importar la cuenta— y abre el menú con "Cambiar mi contraseña" y
    "Cerrar sesión".
    ============================================================================ */
-import { state } from "./state.js?v=adm-1e81a433";
-import { $, esc, ico, initials } from "./helpers.js?v=adm-1e81a433";
-import { formModal, toast } from "./ui.js?v=adm-1e81a433";
-import { roleLabel, canWrite } from "./permissions.js?v=adm-1e81a433";
+import { state } from "./state.js?v=adm-3bce5b08";
+import { $, esc, ico, initials } from "./helpers.js?v=adm-3bce5b08";
+import { formModal, toast } from "./ui.js?v=adm-3bce5b08";
+import { roleLabel, canWrite } from "./permissions.js?v=adm-3bce5b08";
 
 const MIN_PASSWORD = 8;
 
