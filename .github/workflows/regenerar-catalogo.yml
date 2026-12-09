@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verificar casos de publicación
-        run: node --test scripts/tests/catalog-publishing.test.mjs
+        run: node --test scripts/tests/catalog-publishing.test.mjs scripts/tests/catalog-publishing-panel.test.mjs
       - name: Preparar y verificar el sitio
         id: site
         env:

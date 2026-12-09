@@ -2,13 +2,14 @@
    Sección Productos: barra de búsqueda + filtros (familia + estado) y la
    tabla/cards con acciones por fila.
    ============================================================================ */
-import { state, families, typesOf, catById, matchesCategoryFilter } from "../state.js?v=adm-32e4a3b7";
-import { $, esc, ico, imgTag, peso, hasOffer, isAvailable, isMissingImage, stockTone, wireImageFallbacks } from "../helpers.js?v=adm-32e4a3b7";
-import { setView } from "../view.js?v=adm-32e4a3b7";
-import { bindEditClicks } from "../shell.js?v=adm-32e4a3b7";
-import { confirmModal, toast } from "../ui.js?v=adm-32e4a3b7";
-import { reloadProducts } from "../data.js?v=adm-32e4a3b7";
-import { openProductDrawer } from "../drawers/product-drawer.js?v=adm-32e4a3b7";
+import { state, families, typesOf, catById, matchesCategoryFilter } from "../state.js?v=adm-1e81a433";
+import { $, esc, ico, imgTag, peso, hasOffer, isAvailable, isMissingImage, stockTone, wireImageFallbacks } from "../helpers.js?v=adm-1e81a433";
+import { setView } from "../view.js?v=adm-1e81a433";
+import { bindEditClicks } from "../shell.js?v=adm-1e81a433";
+import { confirmModal, toast } from "../ui.js?v=adm-1e81a433";
+import { reloadProducts } from "../data.js?v=adm-1e81a433";
+import { openProductDrawer } from "../drawers/product-drawer.js?v=adm-1e81a433";
+import { publishSavedProduct } from "../publishing.js?v=adm-1e81a433";
 
 const STATUS_FILTERS = [
   ["all", "Todos"], ["home", "En inicio"], ["offers", "En oferta"], ["out", "Agotados"], ["noimg", "Sin imagen"],
@@ -242,6 +243,7 @@ async function toggleAvailabilityFlow(id) {
   const next = !isAvailable(p);
   try {
     await window.catalogDb.setProductAvailability(p.id, next);
+    publishSavedProduct(p.id);
     await reloadProducts();
     toast({ tone: next ? "ok" : "err", msg: next ? "Producto visible" : "Producto oculto", sub: p.name });
     renderProducts();
@@ -255,6 +257,7 @@ async function deleteProductFlow(id) {
   if (!ok) return;
   try {
     await window.catalogDb.deleteProduct(p.id);
+    publishSavedProduct(p.id);
     await reloadProducts();
     toast({ tone: "err", msg: "Producto eliminado", sub: p.name });
     renderProducts();

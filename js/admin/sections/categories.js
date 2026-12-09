@@ -1,10 +1,11 @@
 /* ============================================================================
    Sección Categorías: familias y tipos (jerarquía), editar, ocultar y borrar.
    ============================================================================ */
-import { state, families, typesOf, catById } from "../state.js?v=adm-32e4a3b7";
-import { $, esc, ico } from "../helpers.js?v=adm-32e4a3b7";
-import { setView } from "../view.js?v=adm-32e4a3b7";
-import { emptyFeature, promptModal, confirmModal, toast, ensureMenuListeners } from "../ui.js?v=adm-32e4a3b7";
+import { state, families, typesOf, catById } from "../state.js?v=adm-1e81a433";
+import { $, esc, ico } from "../helpers.js?v=adm-1e81a433";
+import { setView } from "../view.js?v=adm-1e81a433";
+import { emptyFeature, promptModal, confirmModal, toast, ensureMenuListeners } from "../ui.js?v=adm-1e81a433";
+import { publishCatalog } from "../publishing.js?v=adm-1e81a433";
 
 export function renderCategories() {
   if (!state.categoriesSupported) {
@@ -87,6 +88,7 @@ async function addFamily() {
     // max(sort_order)+1: cae al final sin chocar con valores existentes (p. ej. 100)
     const sortOrder = families().reduce((m, c) => Math.max(m, c.sort_order ?? 0), 0) + 1;
     const created = await window.catalogDb.createCategory({ name, parentId: null, sortOrder });
+    publishCatalog();
     state.categories.push(created);
     toast({ tone: "ok", msg: "Categoría creada", sub: name });
     renderCategories();
@@ -97,6 +99,7 @@ async function addType(famId) {
   if (!name) return;
   try {
     const created = await window.catalogDb.createCategory({ name, parentId: famId, sortOrder: typesOf(famId).length + 1 });
+    publishCatalog();
     state.categories.push(created);
     toast({ tone: "ok", msg: "Subcategoría creada", sub: name });
     renderCategories();
@@ -109,6 +112,7 @@ async function renameCategory(id) {
   if (!name || name === cat.name) return;
   try {
     const updated = await window.catalogDb.updateCategory(id, { name });
+    publishCatalog();
     Object.assign(cat, updated);
     toast({ tone: "ok", msg: "Categoría renombrada", sub: name });
     renderCategories();
@@ -119,6 +123,7 @@ async function toggleCategoryHidden(id) {
   if (!cat) return;
   try {
     const updated = await window.catalogDb.updateCategory(id, { is_active: cat.is_active === false });
+    publishCatalog();
     Object.assign(cat, updated);
     renderCategories();
   } catch (e) { toast({ tone: "err", msg: "No se pudo actualizar", sub: e.message }); }
@@ -138,6 +143,7 @@ async function deleteFamily(id) {
   try {
     for (const t of childIds) await window.catalogDb.deleteCategory(t);
     await window.catalogDb.deleteCategory(id);
+    publishCatalog();
     state.categories = state.categories.filter((c) => c.id !== id && !childIds.includes(c.id));
     toast({ tone: "err", msg: "Categoría eliminada", sub: cat.name });
     renderCategories();
@@ -156,6 +162,7 @@ async function deleteType(id) {
   if (!ok) return;
   try {
     await window.catalogDb.deleteCategory(id);
+    publishCatalog();
     state.categories = state.categories.filter((c) => c.id !== id);
     renderCategories();
   } catch (e) { toast({ tone: "err", msg: "No se pudo eliminar", sub: e.message }); }

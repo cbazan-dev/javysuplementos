@@ -1659,3 +1659,47 @@ body.ad-body { min-height: 100vh; }
   .ad-price-card__field .ad-input { padding-left: 22px; padding-right: 6px; }
   .ad-price-card__field .ad-input-affix__sign { left: 8px; }
 }
+
+/* Estado persistente de publicación, separado de los avisos de guardado. */
+.ad-publication {
+  box-sizing: border-box;
+  position: fixed;
+  right: 16px;
+  bottom: 24px;
+  z-index: 1200;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--pb-line-strong, #344253);
+  border-radius: 14px;
+  background: var(--pb-surface-1, #111820);
+  color: var(--pb-text, #f3f5f7);
+  box-shadow: 0 12px 36px #0006;
+  font-size: 0.9rem;
+}
+.ad-publication strong { display: block; }
+.ad-publication p { margin: 8px 0; line-height: 1.45; }
+.ad-publication strong { padding-right: 24px; }
+.ad-publication a,
+.ad-publication button {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pb-buy-bright, #79e6ad);
+  font: inherit;
+  cursor: pointer;
+}
+.ad-publication button.ad-publication__dismiss {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  color: inherit;
+}
+@media (max-width: 768px) {
+  .ad-publication { bottom: 80px; }
+}

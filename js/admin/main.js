@@ -4,13 +4,14 @@
    El controlador está dividido en módulos bajo js/admin/:
    config · state · helpers · ui · view · data · shell · sections/* · drawers/*
    ============================================================================ */
-import { state } from "./state.js?v=adm-32e4a3b7";
-import { $, withTimeout } from "./helpers.js?v=adm-32e4a3b7";
-import { setGate, setGateError } from "./ui.js?v=adm-32e4a3b7";
-import { showViewError } from "./view.js?v=adm-32e4a3b7";
-import { loadAll } from "./data.js?v=adm-32e4a3b7";
-import { buildChrome, go } from "./shell.js?v=adm-32e4a3b7";
-import { startIdleGuard } from "./session.js?v=adm-32e4a3b7";
+import { state } from "./state.js?v=adm-1e81a433";
+import { $, withTimeout } from "./helpers.js?v=adm-1e81a433";
+import { setGate, setGateError } from "./ui.js?v=adm-1e81a433";
+import { showViewError } from "./view.js?v=adm-1e81a433";
+import { loadAll } from "./data.js?v=adm-1e81a433";
+import { buildChrome, go } from "./shell.js?v=adm-1e81a433";
+import { startIdleGuard } from "./session.js?v=adm-1e81a433";
+import { resumeCatalogPublication } from "./publishing.js?v=adm-1e81a433";
 
 // Le avisa al watchdog de boot-guard.js que el grafo de módulos evaluó bien;
 // de acá en más los errores los muestra boot() en el gate.
@@ -41,6 +42,7 @@ async function boot() {
     $("#adminGate").hidden = true;
     $("#adminShell").hidden = false;
     go("dashboard");
+    resumeCatalogPublication();
 
     // Guardias de sesión: redirige si la sesión muere (logout en otra pestaña,
     // token revocado) y cierra por inactividad con aviso de cuenta regresiva.
