@@ -1,112 +1,88 @@
-# Regenera el HTML estático del catálogo desde Supabase.
-#
-# Por qué existe: scripts/generate-pages.mjs solo corría a mano, y en la práctica
-# nadie lo corría. El resultado eran páginas /producto/ y /categoria/ congeladas,
-# productos activos sin página y un sitemap viejo.
-#
-# No necesita secrets: el script lee la URL y la key desde js/supabase-config.js,
-# que está versionado y usa la key publishable (solo ve lo que permite RLS
-# anónimo). Si algún día esa config sale del repo, este workflow deja de
-# funcionar y hay que pasarle las credenciales por `secrets`.
-#
-# Guarda en dev y abre un PR dev → main, por la regla del proyecto
-# ("a producción se llega por Pull Request", CLAUDE.md). El retraso no afecta al
-# visitante: js/categoria.js hidrata precios y disponibilidad en el cliente. Lo
-# que espera al merge es el HTML que leen Google y el scraper de WhatsApp.
-name: Regenerar catálogo estático
+name: Publicar catálogo
+run-name: Catálogo · ${{ inputs.request_id || github.sha }}
 
 on:
-  schedule:
-    # 08:00 UTC = 03:00 en Panamá (UTC-5). GitHub tiene deriva de varios minutos
-    # y se saltea corridas bajo carga; para SEO nocturno da igual.
-    - cron: "0 8 * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      request_id:
+        description: Referencia de la solicitud del panel
+        type: string
+        default: manual
+      product_id:
+        description: Producto cuyo guardado inició la publicación
+        type: string
+        default: ''
+      bootstrap:
+        description: Primer despliegue, usando las direcciones existentes en main
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pages: write
+  id-token: write
 
-# Serializa las corridas del catálogo. El push normal detecta si otra persona
-# actualizó dev durante la regeneración y evita sobrescribir su trabajo.
+# Coordina publicaciones de catálogo y de código aprobado.
 concurrency:
-  group: regenerar-catalogo
+  group: javy-pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
-  regenerar:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.site.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
-          ref: dev
-
-      - uses: actions/setup-node@v4
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
-          node-version: "20"
-
-      - name: Regenerar desde Supabase
-        run: node scripts/generate-pages.mjs
-
-      # FRENO DE MANO. Lo más importante del workflow.
-      #
-      # generate-pages.mjs borra producto/ y categoria/ antes de regenerar. Toda
-      # carpeta que no se vuelva a crear es una URL indexada que pasa a 404, y el
-      # 301 se da de alta A MANO en Cloudflare (README.md y §2.7 del doc de
-      # seguridad). Un bot no puede tomar esa decisión de madrugada.
-      #
-      # Altas y actualizaciones de precio: automáticas.
-      # Bajas: siempre a mano, con su 301.
-      - name: Abortar si desaparecen páginas
-        run: |
-          borradas=$(git status --porcelain \
-            | grep -E '^(D.| D)' \
-            | grep -oE '(producto|categoria)/[^/]+' | sort -u || true)
-          if [ -n "$borradas" ]; then
-            echo "::error::Estas páginas desaparecerían y necesitan un 301 manual en Cloudflare (docs/seguridad-cloudflare.md §2.7) antes de regenerar:"
-            echo "$borradas"
-            exit 1
-          fi
-          echo "Ninguna página se pierde."
-
-      - name: ¿Hay algo que publicar?
-        id: diff
-        run: |
-          # Acotado a lo que el script genera: si falla a mitad de camino, no
-          # arrastra ningún otro cambio del árbol.
-          git add producto categoria js/product-urls.js sitemap.xml
-          if git diff --cached --quiet; then
-            echo "hay_cambios=false" >> "$GITHUB_OUTPUT"
-            echo "Sin cambios: el HTML ya refleja lo que hay en Supabase."
-          else
-            echo "hay_cambios=true" >> "$GITHUB_OUTPUT"
-            git diff --cached --stat
-          fi
-
-      - name: Guardar la regeneración en dev
-        if: steps.diff.outputs.hay_cambios == 'true'
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Regenera el catálogo estático desde Supabase"
-          git push origin HEAD:dev
-
-      - name: Asegurar PR de dev a main
+          node-version: '22'
+      - name: Verificar casos de publicación
+        run: node --test scripts/tests/catalog-publishing.test.mjs
+      - name: Preparar y verificar el sitio
+        id: site
         env:
-          GH_TOKEN: ${{ github.token }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
+          CATALOG_PUBLICATION_ID: ${{ github.run_id }}
         run: |
-          git fetch --no-tags origin main:refs/remotes/origin/main
-          if git diff --quiet origin/main HEAD; then
-            echo "dev y main tienen el mismo contenido."
-            exit 0
+          export CATALOG_CODE_REVISION="$(git rev-parse HEAD)"
+          args=(--output "$RUNNER_TEMP/javy-site")
+          if [ "$BOOTSTRAP" = "true" ]; then
+            args+=(--bootstrap)
           fi
+          node scripts/build-site.mjs "${args[@]}"
+      - name: Conservar una copia recuperable
+        if: steps.site.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-site-${{ github.run_id }}
+          path: ${{ runner.temp }}/javy-site
+          include-hidden-files: true
+          retention-days: 30
+      - name: Preparar Pages
+        if: steps.site.outputs.changed == 'true'
+        uses: actions/configure-pages@v5
+      - name: Subir el paquete de Pages
+        if: steps.site.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/javy-site
 
-          abiertos=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head dev \
-            --state open --json number --jq 'length')
-          if [ "$abiertos" -gt 0 ]; then
-            echo "El PR dev → main ya incluye los cambios de dev."
-            exit 0
-          fi
-
-          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head dev \
-            --title "Publica los cambios de dev" \
-            --body "Incluye todos los cambios pendientes de dev y la regeneración del catálogo. Revisar el diff completo y aprobar con Create a merge commit para publicar en GitHub Pages. Conservar dev después del merge. Las bajas de páginas necesitan su redirección 301 manual en Cloudflare."
+  deploy:
+    if: needs.build.outputs.changed == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publicar el paquete verificado
+        id: pages
+        uses: actions/deploy-pages@v4

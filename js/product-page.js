@@ -163,7 +163,7 @@ function resolveProductCategories(product, categories = []) {
 /* Pinta el breadcrumb y el dato "Categoría" de la ficha técnica. Cuando la
    familia tiene página estática se enlaza; si no, queda como texto. */
 function renderCategoryTrail(family, type, fallbackLabel) {
-  const familyHref = family ? `/categoria/${categoryFilterSlug(family)}/` : "";
+  const familyHref = family ? `/categoria/${window.JAVY_CATEGORY_SLUGS?.[String(family.id)] || categoryFilterSlug(family)}/` : "";
   const link = (label) => `<a href="${escapeHTML(familyHref)}">${escapeHTML(label)}</a>`;
 
   const breadcrumbCat = document.getElementById("pdp-breadcrumb-cat");
@@ -327,7 +327,7 @@ function renderRelatedProducts(product, family, type, allProducts, categories) {
   const titleEl = document.getElementById("pdp-related-title");
   if (titleEl) titleEl.textContent = `Más de ${family.name}`;
   const linkEl = document.getElementById("pdp-related-link");
-  if (linkEl) linkEl.href = `/categoria/${categoryFilterSlug(family)}/`;
+  if (linkEl) linkEl.href = `/categoria/${window.JAVY_CATEGORY_SLUGS?.[String(family.id)] || categoryFilterSlug(family)}/`;
 
   grid.replaceChildren(...picks.map(renderRelatedCard));
 
@@ -346,6 +346,7 @@ function renderRelatedProducts(product, family, type, allProducts, categories) {
 }
 
 async function initProductPage() {
+  if (document.querySelector('[data-catalog-state="retired"]')) return;
   const params = new URLSearchParams(window.location.search);
   // En /producto/<slug>/ no hay ?id=: la página generada lo declara en
   // data-product-id (un <script> inline lo bloquearía la CSP).

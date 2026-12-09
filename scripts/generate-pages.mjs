@@ -24,11 +24,11 @@
    product-page.html y se hidratan con los datos frescos de Supabase. Lo que
    cambia es que el HTML inicial ya trae el contenido indexable.
    ============================================================================ */
-import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
-import { buildSlugMap, productPath, categoryPath, categoryFilterSlug, slugTokens } from "./lib/product-slug.mjs";
+import { dirname, join, resolve } from "node:path";
+import { buildSlug, productPath, categoryPath, categoryFilterSlug, slugTokens } from "./lib/product-slug.mjs";
+import { assignRoutes, contentHash, MANIFEST_FILE, readPreviousManifest } from "./lib/catalog-manifest.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://javysuplementos.com";
@@ -39,16 +39,21 @@ const CATALOG_PATH = "/catalogo/";
 const DRY_RUN = process.argv.includes("--dry-run");
 const INPUT_INDEX = process.argv.indexOf("--input");
 const INPUT_FILE = INPUT_INDEX > -1 ? process.argv[INPUT_INDEX + 1] : null;
+function option(name) {
+  const index = process.argv.indexOf(name);
+  if (index === -1) return null;
+  if (!process.argv[index + 1] || process.argv[index + 1].startsWith("--")) throw new Error(`Falta el valor de ${name}.`);
+  return process.argv[index + 1];
+}
+const OUTPUT = resolve(option("--output") || ROOT);
+const PREVIOUS_FILE = option("--previous");
+const BASELINE = resolve(option("--baseline") || OUTPUT);
 
 // Cambiar esta versión cuando se reemplace el creativo: fuerza a los rastreadores
 // sociales a volver a descargar la miniatura, incluso si cachearon una previa sin imagen.
 const SOCIAL_IMAGE = `${SITE}/img/images/javy-og-social-1200x630.jpg?v=20260831-3`;
 const DEFAULT_IMAGE = SOCIAL_IMAGE;
 const PLACEHOLDER_IMAGE = "/img/products/product-placeholder.svg";
-
-// Una categoría con uno o dos productos es contenido pobre para Google: no
-// compite por nada y diluye el sitio. Esas quedan cubiertas por el catálogo.
-const MIN_PRODUCTS_PER_CATEGORY = 3;
 
 // URLs de subcategoría que se publicaron antes de acotar las páginas a
 // familias. Se mantienen como redirección permanente hacia su familia para no
@@ -203,22 +208,29 @@ async function readSupabaseConfig() {
 }
 
 async function sb(path, { url, key }) {
-  const res = await fetch(`${url}/rest/v1/${path}`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-  });
-  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
-  return res.json();
+  const rows = [];
+  for (let start = 0; ; start += 1000) {
+    const res = await fetch(`${url}/rest/v1/${path}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}`, Range: `${start}-${start + 999}` },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error(`No se pudo leer el catálogo (HTTP ${res.status}).`);
+    const batch = await res.json();
+    if (!Array.isArray(batch)) throw new Error("La respuesta del catálogo no es una lista.");
+    rows.push(...batch);
+    if (batch.length < 1000) return rows;
+  }
 }
 
 async function loadData() {
   if (INPUT_FILE) {
     const raw = JSON.parse(await readFile(INPUT_FILE, "utf8"));
-    return { products: raw.products || [], categories: raw.categories || [] };
+    return raw;
   }
   const cfg = await readSupabaseConfig();
   const [products, categories] = await Promise.all([
-    sb("products?select=*&order=name.asc", cfg),
-    sb("categories?select=*&order=sort_order.asc", cfg),
+    sb("products?select=*&order=name.asc,id.asc", cfg),
+    sb("categories?select=*&order=sort_order.asc,id.asc", cfg),
   ]);
   return { products, categories };
 }
@@ -303,9 +315,11 @@ const COMMON_SCRIPTS = [
   "/js/dropdown.js?v=resize-fix-1",
   "/js/cart.js?v=tuteo-1",
 ];
+let productUrlsVersion = "seo-urls";
 
 function renderScripts(extra = []) {
   return [...COMMON_SCRIPTS, ...extra, "/js/include-nav.js?v=cat-icon-row-1"]
+    .map(src => src.startsWith("/js/product-urls.js") ? `/js/product-urls.js?v=${productUrlsVersion}` : src)
     .map((src) => `    <script src="${src}" defer></script>`)
     .join("\n");
 }
@@ -402,7 +416,7 @@ function renderProductPage(product, ctx) {
 <html lang="es">
   <head>
 ${renderHead({ title, description, canonical: url, image, ogType: "product", jsonLd, extraCss: ["css/pages/product.css?v=cat-chevron-1"] })}
-${renderScripts(["/js/product-page.js?v=cat-chevron-1"])}
+${renderScripts(["/js/product-page.js?v=catalog-publication-1"])}
   </head>
   <body>
     <div id="site-header"></div>
@@ -543,6 +557,29 @@ function renderCategoryRedirect(oldSlug, familySlug, familyName) {
   </body>
 </html>
 `;
+}
+
+function renderUnavailable(name, notice, path, productId) {
+  const jsonLd = jsonForScript({ "@context": "https://schema.org", "@graph": entidadesDelSitio() });
+  return `<!DOCTYPE html>
+<html lang="es">
+  <head>
+${renderHead({ title: `${name} | Javy Suplementos`, description: notice, canonical: SITE + path,
+    image: DEFAULT_IMAGE, ogType: "website", jsonLd, extraCss: ["css/pages/product.css?v=cat-chevron-1"] })}
+    <meta name="robots" content="noindex, follow">
+${renderScripts()}
+  </head>
+  <body>
+    <div id="site-header"></div>
+    <main class="pdp" data-catalog-state="retired"${productId ? ` data-product-id="${escapeHTML(productId)}"` : ""}>
+      <div class="pdp__container">
+        <h1 class="pdp__title">${escapeHTML(name)}</h1>
+        <p class="pdp__subtitle">${escapeHTML(notice)}</p>
+        <a class="btn btn--primary" href="${CATALOG_PATH}">Ver catálogo</a>
+      </div>
+    </main>
+  </body>
+</html>\n`;
 }
 
 // Familia/tipo de una card: separados porque la card los pinta con distinto
@@ -735,7 +772,7 @@ ${cards}
 
 /* --------------------------------- salida -------------------------------- */
 
-function renderProductUrlsModule(slugMap, legacyMap) {
+function renderProductUrlsModule(slugMap, legacyMap, categorySlugs) {
   const entries = {};
   for (const [id, slug] of slugMap) entries[id] = slug;
   for (const [legacy, slug] of legacyMap) entries[legacy] = slug;
@@ -745,12 +782,14 @@ function renderProductUrlsModule(slugMap, legacyMap) {
    El sitio lo usa para enlazar a /producto/<slug>/ en vez de
    product-page.html?id=<uuid>. */
 window.JAVY_PRODUCT_SLUGS = ${JSON.stringify(entries, null, 2)};
+window.JAVY_CATEGORY_SLUGS = ${JSON.stringify(Object.fromEntries(categorySlugs), null, 2)};
 
 window.javyProductUrl = {
   // Devuelve la URL limpia del producto, o la vieja con ?id= si todavía no
   // tiene página generada (producto recién creado en el panel, por ejemplo).
   forId(id) {
-    const slug = window.JAVY_PRODUCT_SLUGS[String(id)];
+    const key = String(id);
+    const slug = Object.hasOwn(window.JAVY_PRODUCT_SLUGS, key) ? window.JAVY_PRODUCT_SLUGS[key] : "";
     return slug ? "/producto/" + slug + "/" : "/product-page.html?id=" + encodeURIComponent(id);
   },
   forProduct(product) {
@@ -761,12 +800,11 @@ window.javyProductUrl = {
 `;
 }
 
-function renderSitemap(urls) {
-  const today = new Date().toISOString().slice(0, 10);
+function renderSitemap(urls, files) {
   const body = urls
     .map(({ loc, changefreq, priority }) => `  <url>
     <loc>${loc}</loc>
-    <lastmod>${today}</lastmod>
+    <lastmod>${files[new URL(loc).pathname].lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`)
@@ -783,17 +821,48 @@ ${body}
 
 async function main() {
   const { products: allProducts, categories: allCategories } = await loadData();
-
-  const products = allProducts.filter((p) => p.is_active !== false);
-  const slugMap = buildSlugMap(products);
+  if (!Array.isArray(allProducts) || allProducts.length === 0 || !Array.isArray(allCategories)) {
+    throw new Error("El catálogo está vacío o tiene un formato inesperado. Se conserva la salida anterior.");
+  }
+  for (const rows of [allProducts, allCategories]) {
+    const ids = rows.map(row => String(row.id || ""));
+    if (ids.includes("") || new Set(ids).size !== ids.length) throw new Error("El catálogo contiene IDs vacíos o repetidos.");
+  }
+  const previous = await readPreviousManifest(BASELINE, PREVIOUS_FILE);
+  if (Object.keys(previous.categories).length && !allCategories.length) {
+    throw new Error("La lectura de categorías está vacía y contradice el inventario publicado. Se conserva la publicación anterior.");
+  }
+  const products = allProducts.filter((p) => p.is_active !== false)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), "es") || String(a.id).localeCompare(String(b.id)));
+  const slugMap = assignRoutes(products, previous.products, buildSlug);
+  const generated = new Map();
+  const manifest = {
+    version: 1, site: SITE, code_revision: process.env.CATALOG_CODE_REVISION || "local",
+    products: {}, categories: {}, files: {},
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  function record(path, html, write = true) {
+    const hash = contentHash(html.replace(/(product-urls\.js\?v=)[^"'\s]+/g, "$1MAP"));
+    const old = previous.files[path];
+    manifest.files[path] = { hash, lastmod: old?.hash === hash ? old.lastmod : today };
+    if (write) generated.set(`${path.slice(1)}index.html`, html.replace("</head>",
+      `<meta name="catalog-content-hash" content="${hash}">\n  </head>`));
+  }
 
   // legacy_id y el slug viejo de Supabase también apuntan al slug nuevo: así
   // los enlaces existentes del sitio (que usan legacy_id) siguen resolviendo.
   const legacyMap = new Map();
+  for (const [id, old] of Object.entries(previous.products)) {
+    for (const alias of old.aliases || []) legacyMap.set(alias, slugMap.get(id));
+  }
   for (const p of products) {
     const slug = slugMap.get(String(p.id));
-    if (p.legacy_id) legacyMap.set(String(p.legacy_id), slug);
-    if (p.slug && p.slug !== p.legacy_id) legacyMap.set(String(p.slug), slug);
+    for (const value of [p.legacy_id, p.slug]) {
+      if (!value) continue;
+      const alias = String(value);
+      if (slugMap.has(alias) || (legacyMap.has(alias) && legacyMap.get(alias) !== slug)) continue;
+      legacyMap.set(alias, slug);
+    }
   }
 
   const categoriesById = new Map(allCategories.map((c) => [String(c.id), c]));
@@ -833,28 +902,23 @@ async function main() {
 
   // El slug de la URL sale del nombre, no de la columna `slug` de Supabase,
   // que usa prefijos internos ("fam-proteinas", "tipo-iso") impropios de una URL.
-  const categorySlugs = new Map();
-  const takenCategorySlugs = new Set();
+  const families = allCategories.filter(category => !category.parent_id);
+  const categorySlugs = assignRoutes(families, previous.categories,
+    category => slugTokens(category.name).join("-") || "categoria");
   const categoryPages = [];
-  for (const category of allCategories) {
+  for (const category of [...allCategories].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
     if (category.is_active === false) continue;
     // Solo familias: las subcategorías viven como filtro dentro de la página de
     // su familia, así la autoridad se concentra en pocas URLs fuertes en vez de
     // dispersarse entre dos niveles que compiten entre sí.
     if (category.parent_id) continue;
-    const count = productsByFamily.get(String(category.id))?.length || 0;
-    if (count < MIN_PRODUCTS_PER_CATEGORY) continue;
-
-    let slug = slugTokens(category.name).join("-");
-    if (!slug) continue;
-    if (takenCategorySlugs.has(slug)) slug = `${slug}-${String(category.id).replace(/-/g, "").slice(0, 6)}`;
-    takenCategorySlugs.add(slug);
-    categorySlugs.set(String(category.id), slug);
     categoryPages.push(category);
   }
 
   console.log(`Productos activos: ${products.length}`);
   console.log(`Categorías con productos: ${categoryPages.length}`);
+  const productUrlsModule = renderProductUrlsModule(slugMap, legacyMap, categorySlugs);
+  productUrlsVersion = contentHash(productUrlsModule).slice(0, 12);
 
   if (DRY_RUN) {
     console.log("\nEjemplos de URL:");
@@ -863,20 +927,6 @@ async function main() {
     }
     console.log("\n(--dry-run) No se escribió ningún archivo.");
     return;
-  }
-
-  // Se borran los directorios completos para que un producto dado de baja o
-  // renombrado no deje su página vieja huérfana en el repo.
-  //
-  // OJO: cada carpeta que desaparezca acá es una URL que estaba en sitemap.xml y
-  // que Google tiene indexada; a partir de ahora devuelve 404. GitHub Pages no
-  // emite 301, así que el redirect va en Cloudflare y hay que anotarlo a mano:
-  // revisa `git status` después de correr esto y sigue el paso documentado en
-  // README.md ("Toda carpeta borrada es una URL que queda en 404"), que apunta a
-  // docs/seguridad-cloudflare.md §2.6 (categorías) y §2.7 (productos).
-  for (const dir of ["producto", "categoria"]) {
-    const full = join(ROOT, dir);
-    if (existsSync(full)) await rm(full, { recursive: true });
   }
 
   for (const product of products) {
@@ -895,25 +945,40 @@ async function main() {
         ? `${SITE}${CATALOG_PATH}?fam=${encodeURIComponent(categoryFilterSlug(family))}&tipo=${encodeURIComponent(categoryFilterSlug(category))}`
         : "",
     });
-    const dir = join(ROOT, "producto", slug);
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, "index.html"), html, "utf8");
+    record(productPath(slug), html);
+    manifest.products[String(product.id)] = {
+      slug, name: String(product.name || "Producto"), state: "active",
+      aliases: [...legacyMap].filter(([, value]) => value === slug).map(([key]) => key).sort(),
+    };
   }
 
   for (const category of categoryPages) {
     const list = productsByFamily.get(String(category.id)) || [];
     const categorySlug = categorySlugs.get(String(category.id));
     const types = typesOfFamily.get(String(category.id)) || [];
-    const html = renderCategoryPage(category, list, slugMap, categorySlug, types, categoriesById);
-    const dir = join(ROOT, "categoria", categorySlug);
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, "index.html"), html, "utf8");
+    let html = renderCategoryPage(category, list, slugMap, categorySlug, types, categoriesById);
+    if (list.length === 0) html = html
+      .replace("</head>", '<meta name="robots" content="noindex, follow">\n  </head>')
+      .replace('<!-- data-category-id:', '<p class="catalog-hero__text">Esta categoría no tiene productos disponibles.</p>\n      <!-- data-category-id:');
+    record(categoryPath(categorySlug), html);
+    manifest.categories[String(category.id)] = { slug: categorySlug, name: String(category.name), state: "active" };
+  }
+
+  for (const [group, folder, routes] of [["products", "producto", slugMap], ["categories", "categoria", categorySlugs]]) {
+    for (const [id, old] of Object.entries(previous[group])) {
+      if (Object.hasOwn(manifest[group], id)) continue;
+      const path = `/${folder}/${old.slug}/`;
+      const notice = group === "products" ? "Producto no disponible" : "Esta categoría no tiene productos disponibles";
+      record(path, renderUnavailable(old.name, notice, path, group === "products" ? id : null));
+      manifest[group][id] = { ...old, state: "retired" };
+      routes.set(id, old.slug);
+    }
   }
 
   // Las URLs de subcategoría que llegaron a publicarse antes de acotar las
   // páginas a familias siguen vivas como redirección: producción es GitHub
   // Pages tras Cloudflare, donde los `redirects` de vercel.json no aplican.
-  const slugsReales = new Set(categoryPages.map((c) => categorySlugs.get(String(c.id))));
+  const slugsReales = new Set(Object.values(manifest.categories).map(item => item.slug));
   for (const [oldSlug, familyName] of Object.entries(LEGACY_CATEGORY_REDIRECTS)) {
     // Una categoría retirada puede volver a existir con el mismo slug (pasó con
     // "pre-entrenos"). Este bucle escribe DESPUÉS de las páginas reales, así que
@@ -928,12 +993,9 @@ async function main() {
       console.warn(`⚠ El redirect legacy "${oldSlug}" apunta a la familia "${familyName}", que ya no existe: esa URL queda en 404. Actualizá LEGACY_CATEGORY_REDIRECTS.`);
       continue;
     }
-    const dir = join(ROOT, "categoria", oldSlug);
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, "index.html"), renderCategoryRedirect(oldSlug, familySlug, familyName), "utf8");
+    record(categoryPath(oldSlug), renderCategoryRedirect(oldSlug, familySlug, familyName));
   }
-
-  await writeFile(join(ROOT, "js/product-urls.js"), renderProductUrlsModule(slugMap, legacyMap), "utf8");
+  generated.set("js/product-urls.js", productUrlsModule);
 
   const urls = [
     { loc: `${SITE}/`, changefreq: "weekly", priority: "1.0" },
@@ -950,7 +1012,23 @@ async function main() {
     })),
     { loc: `${SITE}/contacto.html`, changefreq: "monthly", priority: "0.7" },
   ];
-  await writeFile(join(ROOT, "sitemap.xml"), renderSitemap(urls), "utf8");
+  for (const path of ["/", CATALOG_PATH, "/contacto.html"]) {
+    const file = path.endsWith("/") ? `${path.slice(1)}index.html` : path.slice(1);
+    record(path, await readFile(join(ROOT, file), "utf8"), false);
+  }
+  generated.set("sitemap.xml", renderSitemap(urls, manifest.files));
+  manifest.content_hash = contentHash(JSON.stringify({ ...manifest, urls: contentHash(generated.get("js/product-urls.js")) }));
+  manifest.publication_id = manifest.content_hash === previous.content_hash
+    ? previous.publication_id
+    : (process.env.CATALOG_PUBLICATION_ID || `local-${manifest.content_hash.slice(0, 12)}`);
+  generated.set(MANIFEST_FILE, JSON.stringify(manifest, null, 2) + "\n");
+
+  // Se prepara todo antes de escribir. Nunca se eliminan carpetas fuente.
+  for (const [file, content] of generated) {
+    const target = join(OUTPUT, file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content, "utf8");
+  }
 
   console.log(`✓ ${products.length} páginas de producto`);
   console.log(`✓ ${categoryPages.length} páginas de categoría`);
