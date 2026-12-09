@@ -3,14 +3,15 @@
    imagen, chips de sabores/tags, objetivos, validación inline y guardado con
    sincronización de sabores. Comportamiento idéntico al monolito original.
    ============================================================================ */
-import { state, catById, families, typesOf } from "../state.js?v=adm-32e4a3b7";
-import { canManagePricing } from "../permissions.js?v=adm-32e4a3b7";
-import { PLACEHOLDER, HOME_MAX, GOAL_SUGGESTIONS } from "../config.js?v=adm-32e4a3b7";
-import { $, esc, ico } from "../helpers.js?v=adm-32e4a3b7";
-import { field, affix, switchRow, switchMarkup, chipTag, bindChips, confirmModal, toast } from "../ui.js?v=adm-32e4a3b7";
-import { requestRerender } from "../shell.js?v=adm-32e4a3b7";
-import { reloadProducts } from "../data.js?v=adm-32e4a3b7";
-import { openImageCropper } from "../image-cropper.js?v=adm-32e4a3b7";
+import { state, catById, families, typesOf } from "../state.js?v=adm-3bce5b08";
+import { canManagePricing } from "../permissions.js?v=adm-3bce5b08";
+import { PLACEHOLDER, HOME_MAX, GOAL_SUGGESTIONS } from "../config.js?v=adm-3bce5b08";
+import { $, esc, ico } from "../helpers.js?v=adm-3bce5b08";
+import { field, affix, switchRow, switchMarkup, chipTag, bindChips, confirmModal, toast } from "../ui.js?v=adm-3bce5b08";
+import { requestRerender } from "../shell.js?v=adm-3bce5b08";
+import { reloadProducts } from "../data.js?v=adm-3bce5b08";
+import { openImageCropper } from "../image-cropper.js?v=adm-3bce5b08";
+import { publishSavedProduct } from "../publishing.js?v=adm-3bce5b08";
 
 // Arreglos de texto (beneficios/uso/descripción) ⇄ textarea (una línea por ítem).
 const linesToText = (v) => Array.isArray(v) ? v.join("\n") : (v || "");
@@ -779,10 +780,14 @@ async function saveProduct(ctx) {
   }
 
   // sincronizar sabores por nombre
-  await syncFlavorsOnSave(saved.id, originalFlavors, values.flavors);
+  const flavorsSaved = await syncFlavorsOnSave(saved.id, originalFlavors, values.flavors);
 
   // precios internos: viven en otra tabla, así que van en su propia escritura
   await saveInternalPrices(saved.id, { isNew, data, values });
+
+  if (flavorsSaved) publishSavedProduct(saved.id);
+  else toast({ tone: "err", msg: "Producto guardado, pero faltan cambios de sabores",
+    sub: "Revisa los sabores antes de publicar su página." });
 
   await reloadProducts();
   toast({ tone: "ok", msg: isNew ? "Producto creado" : "Cambios guardados", sub: values.name });
@@ -814,6 +819,7 @@ async function saveInternalPrices(productId, { isNew, data, values }) {
 
 async function syncFlavorsOnSave(productId, originalFlavors, desiredFlavors) {
   const db = window.catalogDb;
+  let complete = true;
   const norm = (s) => String(s || "").trim().toLowerCase();
 
   // de-duplicar deseados por nombre, conservando disponibilidad
@@ -831,16 +837,17 @@ async function syncFlavorsOnSave(productId, originalFlavors, desiredFlavors) {
   // borrar los quitados
   for (const f of originalFlavors) {
     if (f.id && !desiredLower.includes(norm(f.name))) {
-      try { await db.deleteFlavor(f.id); } catch (_) {}
+      try { await db.deleteFlavor(f.id); } catch (_) { complete = false; }
     }
   }
   // crear nuevos / actualizar disponibilidad de los que siguen
   for (const f of desired) {
     const existing = origByName.get(norm(f.name));
     if (!existing) {
-      try { await db.createFlavor(productId, { name: f.name, available: f.available }); } catch (_) {}
+      try { await db.createFlavor(productId, { name: f.name, available: f.available }); } catch (_) { complete = false; }
     } else if (existing.id && (existing.available !== false) !== f.available) {
-      try { await db.setFlavorAvailability(existing.id, f.available); } catch (_) {}
+      try { await db.setFlavorAvailability(existing.id, f.available); } catch (_) { complete = false; }
     }
   }
+  return complete;
 }

@@ -11,12 +11,13 @@
    `pending` y solo viajan los campos que realmente tocó, para no pisar precios
    que ni miró.
    ============================================================================ */
-import { state, families, typesOf, matchesCategoryFilter } from "../state.js?v=adm-32e4a3b7";
-import { $, esc, ico, imgTag, pesoOpt, hasOffer, discountPct, isAvailable, missingInternalPrices, wireImageFallbacks } from "../helpers.js?v=adm-32e4a3b7";
-import { setView } from "../view.js?v=adm-32e4a3b7";
-import { confirmModal, toast } from "../ui.js?v=adm-32e4a3b7";
-import { reloadProducts } from "../data.js?v=adm-32e4a3b7";
-import { canWrite, canManagePricing } from "../permissions.js?v=adm-32e4a3b7";
+import { state, families, typesOf, matchesCategoryFilter } from "../state.js?v=adm-3bce5b08";
+import { $, esc, ico, imgTag, pesoOpt, hasOffer, discountPct, isAvailable, missingInternalPrices, wireImageFallbacks } from "../helpers.js?v=adm-3bce5b08";
+import { setView } from "../view.js?v=adm-3bce5b08";
+import { confirmModal, toast } from "../ui.js?v=adm-3bce5b08";
+import { reloadProducts } from "../data.js?v=adm-3bce5b08";
+import { canWrite, canManagePricing } from "../permissions.js?v=adm-3bce5b08";
+import { publishCatalog } from "../publishing.js?v=adm-3bce5b08";
 
 /* Los tres precios, en un solo sitio: la tabla, las cards y el guardado leen de
    acá, así que sumar un cuarto precio sería tocar solo esta lista. */
@@ -462,6 +463,7 @@ async function savePending(view, can) {
 
   const failed = new Map();
   let saved = 0;
+  let publicSaved = false;
   let lastError = "";
 
   for (const [id, draft] of pending) {
@@ -472,6 +474,7 @@ async function savePending(view, can) {
     }
     try {
       await window.catalogDb.setProductPricing(id, payload);
+      if (Object.hasOwn(payload, "price")) publicSaved = true;
       saved += Object.keys(draft).length;
     } catch (error) {
       failed.set(id, draft);
@@ -479,6 +482,7 @@ async function savePending(view, can) {
     }
   }
 
+  if (publicSaved) publishCatalog();
   // Lo que falló sigue pendiente, para poder reintentarlo sin volver a teclear.
   pending.clear();
   failed.forEach((draft, id) => pending.set(id, draft));
