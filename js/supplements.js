@@ -172,7 +172,45 @@ function productMatchesBrand(product) {
 
 function productMatchesSize(product) {
   if (!catalogState.sizes.length) return true;
-  return catalogState.sizes.includes(slugify(product.presentation || ""));
+  const range = window.javyCatalogSizes.bucket(product.presentation, sizeContext().protein);
+  // Los enlaces antiguos conservan su presentación exacta.
+  return catalogState.sizes.includes(range)
+    || catalogState.sizes.includes(slugify(product.presentation || ""));
+}
+
+function sizeContext() {
+  const family = useHierarchy() ? pubCategoryById(catalogState.family)?.name : catalogState.category;
+  const name = slugify(family || "");
+  return {
+    enabled: Boolean(name && !["todos", "destacados", "accesorios"].includes(name)),
+    protein: /^(proteinas?|whey|iso(?:-|$)|caseina|ganadores-de-peso|vegana)/.test(name),
+  };
+}
+
+function getSizeGroups() {
+  const context = sizeContext();
+  const baseline = getResultsExcluding("sizes");
+  const selected = catalogState.sizes;
+  const groups = context.enabled ? window.javyCatalogSizes.definitions(context.protein).map((group) => ({
+    ...group,
+    options: group.options.map((option) => ({
+      ...option,
+      count: baseline.filter((product) => window.javyCatalogSizes.bucket(product.presentation, context.protein) === option.value).length,
+    })).filter((option) => option.count > 0 || selected.includes(option.value)),
+  })).filter((group) => group.options.length) : [];
+
+  // Una URL compartida anteriormente sigue siendo visible y se puede limpiar,
+  // incluso si no hay categoría elegida o si no quedan resultados.
+  const visible = new Set(groups.flatMap((group) => group.options.map((option) => option.value)));
+  const retained = selected.filter((value) => !visible.has(value)).map((value) => ({
+    value,
+    label: window.javyCatalogSizes.label(value)
+      || facetLabelFromSlug(products.map((product) => product.presentation || ""), value),
+    count: baseline.filter((product) => value === window.javyCatalogSizes.bucket(product.presentation, context.protein)
+      || value === slugify(product.presentation || "")).length,
+  }));
+  if (retained.length) groups.push({ id: "retained", title: "Tamaño", options: retained });
+  return groups;
 }
 
 function productMatchesPrice(product) {
@@ -419,7 +457,7 @@ function getCategoryFilters() {
   // Contadores reactivos: cuentan sobre el resultado de los DEMÁS filtros
   // (búsqueda, facetas), no sobre el catálogo entero, para no prometer
   // resultados que la combinación actual no puede dar.
-  const baseline = getResultsExcluding("category");
+  const baseline = getResultsExcluding("category", "sizes");
 
   const categories = products
     .map((product) => product.category)
@@ -463,7 +501,9 @@ function renderFlatFilters() {
 // Datos de familias/tipos con contadores reactivos (compartidos por los chips
 // móviles y la lista del sidebar de escritorio).
 function getFamilyItems() {
-  const baseline = getResultsExcluding("category");
+  // Cambiar de familia limpia el tamaño: sus contadores tampoco deben
+  // quedar limitados por el peso o las unidades de la familia anterior.
+  const baseline = getResultsExcluding("category", "sizes");
   const featuredCount = baseline.filter((p) => p.featured || p.destacado).length;
   const families = pubFamilies()
     .map((f) => ({ value: f.id, label: f.name, count: baseline.filter((p) => productInFamily(p, f.id)).length }))
@@ -488,7 +528,8 @@ function getTypeItems(fam) {
     .filter((t) => t.count > 0 || t.value === catalogState.type);
 
   if (!types.length) return [];
-  return [{ value: "todos", label: "Todos", count: familyBaseline.length }, ...types];
+  const allLabel = slugify(pubCategoryById(fam)?.name) === "proteinas" ? "Todas las proteínas" : "Todos los tipos";
+  return [{ value: "todos", label: allLabel, count: familyBaseline.length }, ...types];
 }
 
 function renderFamilyFilters() {
@@ -529,12 +570,12 @@ function renderTypeFilters() {
 const FACET_DEFS = {
   goals: { title: "Objetivo", values: (p) => p.goals || p.objetivos || [] },
   brands: { title: "Marca", values: (p) => (p.brand ? [p.brand] : []) },
-  sizes: { title: "Tamaño", values: (p) => (p.presentation ? [p.presentation] : []) },
 };
 
 // Opciones de una faceta con contadores reactivos (sobre los demás filtros).
 // Las opciones que darían 0 se ocultan, salvo las ya seleccionadas (para poder quitarlas).
 function getFacetOptions(key) {
+  if (key === "sizes") return getSizeGroups().flatMap((group) => group.options);
   const def = FACET_DEFS[key];
   const baseline = getResultsExcluding(key);
   const selected = catalogState[key]; // array de slugs
@@ -617,8 +658,11 @@ function panelCategoryGroup() {
 }
 
 function panelCheckboxGroup(key) {
-  const def = FACET_DEFS[key];
-  const options = getFacetOptions(key);
+  if (key === "sizes") return getSizeGroups().map((group) => panelCheckboxOptions(key, group.title, group.options)).join("");
+  return panelCheckboxOptions(key, FACET_DEFS[key].title, getFacetOptions(key));
+}
+
+function panelCheckboxOptions(key, title, options) {
   if (!options.length) return "";
 
   const selected = catalogState[key];
@@ -627,7 +671,7 @@ function panelCheckboxGroup(key) {
 
   const checks = shown.map((o) => {
     const isSel = selected.includes(o.value);
-    return `<label class="filter-check">
+    return `<label class="filter-check${key === "sizes" ? " filter-check--size" : ""}">
       <input type="checkbox" class="filter-check__input" data-facet-check="${key}" value="${escapeHTML(o.value)}"${isSel ? " checked" : ""} aria-label="${escapeHTML(facetOptionAria(o.label, o.count, isSel))}">
       <span class="filter-check__box" aria-hidden="true"></span>
       <span class="filter-check__label">${escapeHTML(o.label)}</span>
@@ -641,7 +685,7 @@ function panelCheckboxGroup(key) {
 
   return `
     <div class="filter-group">
-      <p class="filter-group__legend">${escapeHTML(def.title)}</p>
+      <p class="filter-group__legend">${escapeHTML(title)}</p>
       <div class="filter-checks">${checks}${more}</div>
     </div>`;
 }
@@ -713,11 +757,11 @@ function renderFilterPanel(container, { includeCategory = false, includeSort = f
   const parts = [];
   if (includeSort) parts.push(panelSortGroup());
   if (includeCategory) parts.push(panelCategoryGroup());
+  parts.push(panelCheckboxGroup("sizes"));
   parts.push(panelToggleGroup());
   parts.push(panelPriceGroup());
   parts.push(panelCheckboxGroup("goals"));
   parts.push(panelCheckboxGroup("brands"));
-  parts.push(panelCheckboxGroup("sizes"));
 
   container.innerHTML = parts.join("");
   container.scrollTop = scrollPos;
@@ -1102,7 +1146,7 @@ function getActiveFilterChips() {
   const brandValues = uniqueSorted(products.map((p) => p.brand));
   catalogState.brands.forEach((slug) => chips.push({ key: "brands", value: slug, label: facetLabelFromSlug(brandValues, slug) }));
   const sizeValues = uniqueSorted(products.map((p) => p.presentation));
-  catalogState.sizes.forEach((slug) => chips.push({ key: "sizes", value: slug, label: facetLabelFromSlug(sizeValues, slug) }));
+  catalogState.sizes.forEach((slug) => chips.push({ key: "sizes", value: slug, label: window.javyCatalogSizes.label(slug) || facetLabelFromSlug(sizeValues, slug) }));
 
   if (catalogState.price) {
     const range = PRICE_RANGES.find((r) => r.value === catalogState.price);
@@ -1153,12 +1197,14 @@ catalogActiveFilters?.addEventListener("click", (event) => {
     case "family":
       catalogState.family = "todos";
       catalogState.type = "todos";
+      catalogState.sizes = [];
       break;
     case "type":
       catalogState.type = "todos";
       break;
     case "category":
       catalogState.category = "todos";
+      catalogState.sizes = [];
       break;
     case "goals":
     case "brands":
@@ -1354,7 +1400,7 @@ function readStateFromURL() {
   const parseList = (v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
   catalogState.goals = parseList(params.get("obj"));
   catalogState.brands = parseList(params.get("marca"));
-  catalogState.sizes = parseList(params.get("size"));
+  catalogState.sizes = parseList(params.get("size")).filter((value) => value !== "peso-no-especificado");
   const precio = params.get("precio") || "";
   catalogState.price = PRICE_RANGES.some((r) => r.value === precio) ? precio : "";
   catalogState.available = params.get("disp") === "1";
@@ -1412,6 +1458,7 @@ function commitWithFilters(pushHistory = false) {
 function selectCategory(button) {
   // Modo jerárquico: familia o tipo.
   if (button.dataset.family !== undefined) {
+    if (catalogState.family !== button.dataset.family) catalogState.sizes = [];
     catalogState.family = button.dataset.family || "todos";
     catalogState.type = "todos";
     commitWithFilters(true);
@@ -1424,6 +1471,7 @@ function selectCategory(button) {
   }
 
   // Modo plano (fallback). commitState re-renderiza los chips con el activo.
+  if (catalogState.category !== button.dataset.category) catalogState.sizes = [];
   catalogState.category = button.dataset.category || "todos";
   commitState(true);
 }
