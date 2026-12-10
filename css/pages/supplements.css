@@ -531,6 +531,23 @@
   color: var(--muted);
 }
 
+/* Los rangos deben leerse completos incluso en el sidebar estrecho. */
+.filter-check--size {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.filter-check--size .filter-check__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.filter-cat--type .filter-cat__label {
+  white-space: normal;
+  padding: 6px 0;
+}
+
 /* Toggle "solo disponibles" */
 .filter-check--switch .filter-switch {
   flex: 0 0 auto;
