@@ -13,6 +13,7 @@ export const state = {
   active: "dashboard",
   settingsTab: "estado",
   productFilter: "all",
+  productSort: "current",
   productCategory: "all",
   productSubcategory: "all",
   search: "",

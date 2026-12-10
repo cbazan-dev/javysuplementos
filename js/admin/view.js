@@ -1,12 +1,20 @@
 /* ============================================================================
    Render de la vista principal (#adminView) y pantalla de error de sección.
    ============================================================================ */
-import { $, esc, ico, wireImageFallbacks } from "./helpers.js?v=adm-3bce5b08";
+import { $, esc, ico, wireImageFallbacks } from "./helpers.js?v=adm-12535076";
 
 export function setView(html) {
   const view = $("#adminView");
+  view.dispatchEvent(new Event("admin:view-leave"));
   if (window.javyDropdown) window.javyDropdown.destroy(view);
   view.innerHTML = `<div class="ad-section">${html}</div>`;
+  const products = Boolean(view.querySelector(".ad-products"));
+  const enteringProducts = products && !document.body.classList.contains("ad-products-view");
+  document.body.classList.toggle("ad-products-view", products);
+  if (enteringProducts) window.scrollTo(0, 0);
+  const subtitle = $("#adminSubtitle");
+  if (products) subtitle?.setAttribute("aria-live", "polite");
+  else subtitle?.removeAttribute("aria-live");
   view.closest(".ad-app")?.setAttribute("data-anim", "on");
   wireImageFallbacks(view);
   if (window.javyIcons) window.javyIcons.enhance(view);
@@ -30,6 +38,8 @@ export function paint(container, html) {
 export function showViewError(error, where = "") {
   const view = $("#adminView");
   if (!view) return;
+  view.dispatchEvent(new Event("admin:view-leave"));
+  document.body.classList.remove("ad-products-view");
   view.innerHTML = `<div class="ad-section"><div class="ad-error">
     <h3>${ico("x")} No se pudo mostrar ${esc(where || "esta sección")}</h3>
     <p>${esc(error && error.message ? error.message : error)}</p>

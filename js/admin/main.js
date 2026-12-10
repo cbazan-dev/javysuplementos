@@ -4,14 +4,14 @@
    El controlador está dividido en módulos bajo js/admin/:
    config · state · helpers · ui · view · data · shell · sections/* · drawers/*
    ============================================================================ */
-import { state } from "./state.js?v=adm-3bce5b08";
-import { $, withTimeout } from "./helpers.js?v=adm-3bce5b08";
-import { setGate, setGateError } from "./ui.js?v=adm-3bce5b08";
-import { showViewError } from "./view.js?v=adm-3bce5b08";
-import { loadAll } from "./data.js?v=adm-3bce5b08";
-import { buildChrome, go } from "./shell.js?v=adm-3bce5b08";
-import { startIdleGuard } from "./session.js?v=adm-3bce5b08";
-import { resumeCatalogPublication } from "./publishing.js?v=adm-3bce5b08";
+import { state } from "./state.js?v=adm-12535076";
+import { $, withTimeout } from "./helpers.js?v=adm-12535076";
+import { setGate, setGateError } from "./ui.js?v=adm-12535076";
+import { showViewError } from "./view.js?v=adm-12535076";
+import { loadAll } from "./data.js?v=adm-12535076";
+import { buildChrome, go } from "./shell.js?v=adm-12535076";
+import { startIdleGuard } from "./session.js?v=adm-12535076";
+import { resumeCatalogPublication } from "./publishing.js?v=adm-12535076";
 
 // Le avisa al watchdog de boot-guard.js que el grafo de módulos evaluó bien;
 // de acá en más los errores los muestra boot() en el gate.
