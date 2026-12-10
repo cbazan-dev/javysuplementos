@@ -260,8 +260,10 @@ curl -sI https://javysuplementos.com/producto/nutrex-glutamine-300-g-60-servidas
 # esperado: location: /categoria/aminoacidos/
 ```
 
-**Cada vez que se den de baja más productos hay que ampliar esta tabla.** El paso está
-documentado en el `README.md`, en la sección de `generate-pages.mjs`.
+Esta tabla recoge redirecciones históricas. El generador actual conserva las páginas
+de productos retirados; una baja no exige crear otra redirección. Antes de cambiar
+reglas, consultar [Publicación del catálogo](publicacion-catalogo.md) y comprobar las
+rutas y reglas vigentes.
 
 ---
 
