@@ -2,11 +2,11 @@
    Sección Ajustes con pestañas: Estado del sistema · Historial · Informes.
    La pestaña activa vive en state.settingsTab; cambiarla re-renderiza la sección.
    ============================================================================ */
-import { state, families } from "../state.js?v=adm-3bce5b08";
-import { esc, ico } from "../helpers.js?v=adm-3bce5b08";
-import { setView, paint } from "../view.js?v=adm-3bce5b08";
-import { renderHistoryTab } from "./history.js?v=adm-3bce5b08";
-import { renderReportsTab } from "./reports.js?v=adm-3bce5b08";
+import { state, families } from "../state.js?v=adm-12535076";
+import { esc, ico } from "../helpers.js?v=adm-12535076";
+import { setView, paint } from "../view.js?v=adm-12535076";
+import { renderHistoryTab } from "./history.js?v=adm-12535076";
+import { renderReportsTab } from "./reports.js?v=adm-12535076";
 
 const TABS = [
   { key: "estado", label: "Estado", icon: "settings" },

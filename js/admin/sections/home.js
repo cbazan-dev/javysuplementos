@@ -1,13 +1,13 @@
 /* ============================================================================
    Sección Inicio: curación de los productos destacados del home (orden + cupo).
    ============================================================================ */
-import { state } from "../state.js?v=adm-3bce5b08";
-import { HOME_MAX, HOME_MIN } from "../config.js?v=adm-3bce5b08";
-import { $, esc, ico, imgTag, peso } from "../helpers.js?v=adm-3bce5b08";
-import { setView } from "../view.js?v=adm-3bce5b08";
-import { bindEditClicks } from "../shell.js?v=adm-3bce5b08";
-import { toast } from "../ui.js?v=adm-3bce5b08";
-import { reloadProducts } from "../data.js?v=adm-3bce5b08";
+import { state } from "../state.js?v=adm-12535076";
+import { HOME_MAX, HOME_MIN } from "../config.js?v=adm-12535076";
+import { $, esc, ico, imgTag, peso } from "../helpers.js?v=adm-12535076";
+import { setView } from "../view.js?v=adm-12535076";
+import { bindEditClicks } from "../shell.js?v=adm-12535076";
+import { toast } from "../ui.js?v=adm-12535076";
+import { reloadProducts } from "../data.js?v=adm-12535076";
 
 export function renderHome() {
   const curados = () => state.products

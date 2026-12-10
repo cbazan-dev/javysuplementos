@@ -1,11 +1,11 @@
 /* ============================================================================
    Sección Categorías: familias y tipos (jerarquía), editar, ocultar y borrar.
    ============================================================================ */
-import { state, families, typesOf, catById } from "../state.js?v=adm-3bce5b08";
-import { $, esc, ico } from "../helpers.js?v=adm-3bce5b08";
-import { setView } from "../view.js?v=adm-3bce5b08";
-import { emptyFeature, promptModal, confirmModal, toast, ensureMenuListeners } from "../ui.js?v=adm-3bce5b08";
-import { publishCatalog } from "../publishing.js?v=adm-3bce5b08";
+import { state, families, typesOf, catById } from "../state.js?v=adm-12535076";
+import { $, esc, ico } from "../helpers.js?v=adm-12535076";
+import { setView } from "../view.js?v=adm-12535076";
+import { emptyFeature, promptModal, confirmModal, toast, ensureMenuListeners } from "../ui.js?v=adm-12535076";
+import { publishCatalog } from "../publishing.js?v=adm-12535076";
 
 export function renderCategories() {
   if (!state.categoriesSupported) {
