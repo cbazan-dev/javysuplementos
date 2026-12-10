@@ -31,6 +31,17 @@
   line-height: 1.55;
 }
 
+/* Cabecera compacta del catálogo; las páginas de categoría conservan su título. */
+.catalog-page--browse .catalog-hero {
+  padding: 12px 0 20px;
+}
+
+.catalog-page--browse .catalog-hero__title {
+  font-size: clamp(1.625rem, 3vw, 2rem);
+  line-height: 1.2;
+  margin-bottom: 6px;
+}
+
 /* Vuelta al catálogo completo desde una página de categoría. */
 .catalog-hero__link {
   display: inline-flex;
@@ -63,6 +74,7 @@
 
 .catalog-tools {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 24px;
 }
@@ -81,6 +93,7 @@
 
 .search{
   display:flex;
+  min-width: 0;
   margin:0;
   align-items:center;
   gap: 10px;
@@ -113,7 +126,7 @@
 }
 
 .search__input::placeholder{
-  color:color-mix(in srgb, var(--text) 45%, transparent);
+  color: var(--muted);
 }
 
 .search__input[type="search"]::-webkit-search-cancel-button,
@@ -130,7 +143,7 @@
   box-shadow:0 0 0 4px rgba(90, 180, 233, .18);
 }
 
-/* Ghost: no compite con el círculo de marca de al lado. Solo aparece cuando
+/* Solo aparece cuando
    hay texto (lo alterna supplements.js con [hidden]; el X nativo de
    type="search" ya queda suprimido arriba, así que no hay dos X a la vez). */
 .search__clear{
@@ -165,30 +178,25 @@
   display: none;
 }
 
-/* Círculo de marca con lupa en vez del rectángulo con texto: mismo peso
-   visual que .search__clear, pero en --brand para que quede claro cuál es
-   la acción primaria. */
+/* La acción escrita evita repetir la lupa y deja claro cómo buscar. */
 .search__submit{
   border:0;
-  width: 44px;
+  min-width: 82px;
   height: 44px;
+  padding: 0 16px;
   background: var(--brand);
   color:var(--on-brand);
-  border-radius: 50%;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 700;
   cursor:pointer;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
 }
 
-.search__submit .btn-icon svg {
-  width: 17px;
-  height: 17px;
-  stroke-width: 2.25;
-}
-
 .search__submit:hover{
-  background:var(--neon);
+  background: color-mix(in srgb, var(--brand) 85%, var(--text));
 }
 
 .catalog-tools__hint {
@@ -726,18 +734,44 @@
 }
 
 .catalog-results__bar {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  min-height: 28px;
-  margin-bottom: 12px;
+  gap: 14px 12px;
+  margin-bottom: 16px;
 }
 
 .catalog-results__count {
-  color: var(--muted);
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--text);
   font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.catalog-results__clear {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--brand-tint-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.catalog-results__clear:hover {
+  text-decoration: underline;
+}
+
+.catalog-results__clear:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 /* Región viva oculta: anuncia el total al filtrar, sin repetir en cada lote */
@@ -754,6 +788,8 @@
 }
 
 .catalog-sort {
+  grid-column: 2;
+  grid-row: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -854,10 +890,12 @@
 
 /* Chips de filtros activos (removibles) sobre el grid */
 .catalog-active-filters {
+  grid-column: 1;
+  grid-row: 2;
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   gap: 8px;
-  margin-bottom: 14px;
 }
 
 /* display:flex le ganaría al [hidden] del UA stylesheet */
@@ -870,6 +908,7 @@
   align-items: center;
   gap: 7px;
   min-height: 40px;
+  max-width: 100%;
   padding: 0 12px;
   font: inherit;
   border: 1px solid rgba(90, 180, 233, 0.4);
@@ -879,6 +918,8 @@
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
@@ -893,6 +934,7 @@
 }
 
 .catalog-active-filter__x {
+  flex-shrink: 0;
   font-size: 1rem;
   line-height: 1;
   opacity: 0.75;
@@ -1119,6 +1161,30 @@
     padding-top: 8px;
   }
 
+  .catalog-page--browse {
+    width: calc(100% - 28px);
+    padding-top: 8px;
+  }
+
+  .catalog-page--browse .catalog-tools {
+    margin-bottom: 20px;
+  }
+
+  .catalog-page--browse .catalog-hero__text {
+    font-size: 0.9rem;
+  }
+
+  .search {
+    gap: 8px;
+    padding-left: 12px;
+  }
+
+  .search__submit {
+    min-width: 72px;
+    padding: 0 12px;
+    font-size: 0.9rem;
+  }
+
   .catalog-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 180px));
     gap: 8px;
@@ -1128,6 +1194,10 @@
 }
 
 @media (max-width: 480px) {
+  .catalog-page--browse .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .catalog-floating-quote {
     left: 10px;
     right: 10px;
@@ -1157,6 +1227,13 @@
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .catalog-page--browse .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: start;
   }
 }
 
@@ -1203,14 +1280,51 @@
   display: none;
 }
 
-/* En mobile el orden y las facetas viven dentro del sheet (el sidebar se oculta) */
+/* En móvil, acceso al panel y orden en una fila; chips y total debajo. */
 @media (max-width: 767px) {
+  .catalog-results__bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 10px;
+  }
+
   .catalog-sort {
+    display: flex;
+    min-width: 0;
+  }
+
+  .catalog-sort__label {
     display: none;
   }
 
+  .catalog-sort__select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
   .catalog-filters-btn {
+    grid-column: 1;
+    grid-row: 1;
     display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-input);
+    color: var(--text);
+  }
+
+  .catalog-active-filters {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .catalog-results__count,
+  .catalog-results__clear {
+    grid-row: 2;
+  }
+
+  .catalog-results__bar:has(.catalog-active-filters:not([hidden])) .catalog-results__count,
+  .catalog-results__bar:has(.catalog-active-filters:not([hidden])) .catalog-results__clear {
+    grid-row: 3;
   }
 }
 
@@ -1418,6 +1532,147 @@
     border-bottom: 1px solid var(--line-strong);
     border-radius: var(--radius-xl);
   }
+}
+
+/* Acordeones compartidos por escritorio y móvil. */
+.filter-panel:has(.filter-accordion),
+.filter-sheet__body:has(.filter-accordion) {
+  gap: 0;
+}
+
+.filter-accordion {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.filter-accordion__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  list-style: none;
+  cursor: pointer;
+}
+
+.filter-accordion__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.filter-accordion__trigger:hover {
+  background: var(--surface-3);
+}
+
+.filter-accordion[open] > .filter-accordion__trigger {
+  background: var(--brand-tint);
+  border-color: color-mix(in srgb, var(--brand) 45%, transparent);
+  color: var(--brand-tint-text);
+}
+
+.filter-accordion__trigger:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.filter-accordion__heading {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.filter-accordion__title {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.filter-accordion__hint,
+.filter-accordion__help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.filter-accordion__count {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 3px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-tint);
+  color: var(--brand-tint-text);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.filter-accordion__chevron {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  transform: rotate(90deg);
+}
+
+.filter-accordion[open] > .filter-accordion__trigger .filter-accordion__chevron {
+  transform: rotate(-90deg);
+}
+
+.filter-accordion__content {
+  padding: 10px 2px 4px;
+}
+
+.filter-option-group + .filter-option-group {
+  margin-top: 16px;
+}
+
+.filter-accordion .filter-cat {
+  justify-content: flex-start;
+  padding: 5px 8px;
+  font-weight: 500;
+}
+
+.filter-accordion .filter-cat::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--muted-2);
+  border-radius: 50%;
+}
+
+.filter-accordion .filter-cat.is-active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.filter-accordion .filter-cat.is-active::before {
+  border-color: var(--brand);
+  background: var(--brand);
+  box-shadow: inset 0 0 0 3px var(--surface-1);
+}
+
+.filter-accordion .filter-cat__label {
+  flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.filter-panel__selection {
+  margin: 18px 0 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--brand-tint);
+  color: var(--brand-tint-text);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 /* Skeleton de chips de categoría mientras carga el catálogo (R-7) */

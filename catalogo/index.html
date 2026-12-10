@@ -47,7 +47,7 @@
     <link rel="stylesheet" href="/css/components/cards.css?v=sin-combos-1">
     <link rel="stylesheet" href="/css/components/cart.css?v=fase7-copy-1">
     <link rel="stylesheet" href="/css/components/footer.css?v=admin-footer">
-    <link rel="stylesheet" href="/css/pages/supplements.css?v=rangos-1">
+    <link rel="stylesheet" href="/css/pages/supplements.css?v=cabecera-1">
     <link rel="stylesheet" href="/css/dropdown.css?v=fase3-ui-1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -69,19 +69,16 @@
     <script src="/js/dropdown.js?v=resize-fix-1" defer></script>
     <script src="/js/cart.js?v=tuteo-1" defer></script>
     <script src="/js/catalog-sizes.js?v=rangos-2" defer></script>
-    <script src="/js/supplements.js?v=rangos-2" defer></script>
+    <script src="/js/supplements.js?v=cabecera-1" defer></script>
     <script src="/js/include-nav.js?v=cat-icon-row-1" defer></script>
   </head>
   <body>
     <div id="site-header"></div>
 
-    <main class="catalog-page">
+    <main class="catalog-page catalog-page--browse">
       <section class="catalog-hero">
-        <p class="catalog-hero__eyebrow">Catálogo de suplementos</p>
-        <h1 class="catalog-hero__title">Encuentra el suplemento correcto para tu objetivo</h1>
-        <p class="catalog-hero__text">
-          Busca por nombre, marca u objetivo y agrega productos a tu cotización para recibir disponibilidad y precio final por WhatsApp.
-        </p>
+        <h1 class="catalog-hero__title">Catálogo de suplementos</h1>
+        <p class="catalog-hero__text">Busca tu suplemento y arma tu cotización.</p>
       </section>
 
       <section class="catalog-tools" aria-label="Herramientas del catálogo">
@@ -94,7 +91,7 @@
             id="searchInput"
             class="search__input"
             type="search"
-            placeholder="Buscar producto, marca, sabor u objetivo"
+            placeholder="Buscar producto o marca"
             autocomplete="off"
             aria-controls="supplementsList"
             aria-label="Buscar en el catálogo"
@@ -111,13 +108,9 @@
           </button>
 
           <button type="submit" class="search__submit" aria-label="Buscar">
-            <span class="btn-icon" data-javy-icon="search" aria-hidden="true"></span>
+            Buscar
           </button>
         </form>
-
-        <p class="catalog-tools__hint" hidden>Desliza los filtros para ver más categorías.</p>
-        <div class="catalog-filters" id="catalogFilters" aria-label="Filtrar por familia"></div>
-        <div class="catalog-filters catalog-filters--types" id="catalogSubFilters" aria-label="Filtrar por tipo" hidden></div>
       </section>
 
       <div class="catalog-body">
@@ -152,9 +145,10 @@
             Filtros
             <span class="catalog-filters-btn__badge" hidden>0</span>
           </button>
-        </div>
 
-        <div class="catalog-active-filters" id="catalogActiveFilters" aria-label="Filtros activos" hidden></div>
+          <div class="catalog-active-filters" id="catalogActiveFilters" role="group" aria-label="Filtros activos" hidden></div>
+          <button class="catalog-results__clear" id="catalogResultsClear" type="button" aria-label="Limpiar todos los filtros" hidden>Limpiar</button>
+        </div>
 
         <div class="catalog-grid" id="supplementsList" role="feed" aria-label="Catálogo de productos" aria-busy="false"></div>
 

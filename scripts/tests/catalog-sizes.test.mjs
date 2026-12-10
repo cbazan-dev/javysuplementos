@@ -36,6 +36,7 @@ function catalog() {
       { id: 'g', category_id: 'whey', presentation: '12 lb' },
       { id: 'h', category_id: 'shaker', presentation: '600 ml' },
     ];
+    products.forEach(product => { product.price = 35; product.brand = 'Marca prueba'; product.goals = ['Recuperación']; });
     catalogState.family = 'protein';
   `);
   return { context, run, sizes: context.window.javyCatalogSizes };
@@ -125,4 +126,51 @@ test("los enlaces de rangos se restauran y los antiguos conservan su tamaño exa
   run("readStateFromURL();");
   assert.equal(run("getResultsExcluding().map(p => p.id).join(',')"), "a");
   assert.equal(run("getFacetOptions('sizes').find(o => o.value === '2-lb-27-servidas').label"), "2 lb - 27 servidas");
+});
+
+test("solo Categoría empieza abierta y Todos explica cómo acceder a Tamaño", () => {
+  const { run } = catalog();
+  run("catalogState.family = 'todos';");
+  assert.match(run("panelCategoryGroup()"), /data-filter-group="category" open/);
+  for (const code of ["panelCheckboxGroup('sizes')", "panelPriceGroup()", "panelToggleGroup()", "panelSortGroup()"])
+    assert.doesNotMatch(run(code), /data-filter-group="[^"]+" open/);
+  assert.match(run("panelCheckboxGroup('sizes')"), /Elige una categoría para ver sus tamaños/);
+  assert.doesNotMatch(run("panelCheckboxGroup('sizes')"), /value="lb-/);
+  run("catalogState.family = 'accessory';");
+  assert.equal(run("panelCheckboxGroup('sizes')"), "");
+});
+
+test("un acordeón abierto conserva su estado al filtrar; Limpiar vuelve al estado inicial", () => {
+  const { run } = catalog();
+  run("openFilterGroups.add('sizes'); catalogState.sizes = ['lb-hasta-3'];");
+  assert.match(run("panelCheckboxGroup('sizes')"), /data-filter-group="sizes" open/);
+  assert.match(run("panelCheckboxGroup('sizes')"), /value="lb-hasta-3" checked/);
+  assert.match(run("panelCheckboxGroup('sizes')"), /aria-label="1 filtro activo"/);
+  run("commitWithFilters = () => {}; resetFilters();");
+  assert.equal(run("[...openFilterGroups].join(',')"), "category");
+  assert.equal(run("catalogState.sizes.length"), 0);
+});
+
+test("el grupo de tamaños se cierra al cambiar de familia y los radios de precio usan ámbitos separados", () => {
+  const { run } = catalog();
+  run("commitWithFilters = () => {}; openFilterGroups.add('sizes'); selectCategory({dataset:{family:'accessory'}});");
+  assert.equal(run("openFilterGroups.has('sizes')"), false);
+  assert.match(run("panelPriceGroup('catalog-price-sidebar')"), /name="catalog-price-sidebar"/);
+  assert.match(run("panelPriceGroup('catalog-price-sheet')"), /name="catalog-price-sheet"/);
+});
+
+test("los paneles se actualizan aunque no existan las filas de categorías deslizables", () => {
+  const { run } = catalog();
+  run(`
+    let panelUpdates = 0;
+    let buttonUpdates = 0;
+    let clearUpdates = 0;
+    renderPanels = () => panelUpdates++;
+    updateFiltersButton = () => buttonUpdates++;
+    updateSidebarClear = () => clearUpdates++;
+    renderFilters();
+  `);
+  assert.equal(run("panelUpdates"), 1);
+  assert.equal(run("buttonUpdates"), 1);
+  assert.equal(run("clearUpdates"), 1);
 });
