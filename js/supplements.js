@@ -39,6 +39,7 @@ const catalogSort = document.getElementById("catalogSort");
 const catalogFloatingQuote = document.getElementById("catalogFloatingQuote");
 const catalogScrollTop = document.getElementById("catalogScrollTop");
 const catalogActiveFilters = document.getElementById("catalogActiveFilters");
+const catalogResultsClear = document.getElementById("catalogResultsClear");
 const catalogOfflineNote = document.getElementById("catalogOfflineNote");
 const catalogMore = document.getElementById("catalogMore");
 const catalogMoreBtn = document.getElementById("catalogMoreBtn");
@@ -616,6 +617,30 @@ function getAvailableCount() {
    ---------------------------------------------------------------------------- */
 const FACET_COLLAPSE = 6; // opciones visibles antes de "Ver más" (evita parálisis)
 const expandedFacets = new Set();
+const openFilterGroups = new Set(["category"]);
+
+function filterAccordion(key, title, content, { hint = "", count = 0 } = {}) {
+  return `<details class="filter-group filter-accordion" data-filter-group="${key}"${openFilterGroups.has(key) ? " open" : ""}>
+    <summary class="filter-accordion__trigger" data-filter-summary="${key}">
+      <span class="filter-accordion__heading"><span class="filter-accordion__title">${escapeHTML(title)}</span>${hint ? `<span class="filter-accordion__hint">${escapeHTML(hint)}</span>` : ""}</span>
+      ${count ? `<span class="filter-accordion__count" aria-label="${count} ${count === 1 ? "filtro activo" : "filtros activos"}">${count}</span>` : ""}
+      <span class="filter-accordion__chevron btn-icon" data-javy-icon="chevron-right" aria-hidden="true"></span>
+    </summary>
+    <div class="filter-accordion__content">${content}</div>
+  </details>`;
+}
+
+function onFilterGroupToggle(event) {
+  const group = event.target;
+  const key = group.dataset?.filterGroup;
+  if (!key || !group.isConnected) return;
+  if (group.open) openFilterGroups.add(key);
+  else openFilterGroups.delete(key);
+  // Sidebar y panel móvil comparten el estado, sin reconstruir los controles.
+  document.querySelectorAll(`details[data-filter-group="${CSS.escape(key)}"]`).forEach((other) => {
+    if (other !== group && other.open !== group.open) other.open = group.open;
+  });
+}
 
 function facetOptionAria(label, count, selected, word = "seleccionado") {
   const unit = count === 1 ? "producto" : "productos";
@@ -650,19 +675,29 @@ function panelCategoryGroup() {
     return `${row}</li>`;
   }).join("");
 
-  return `
-    <div class="filter-group">
-      <p class="filter-group__legend" id="fg-categoria">Categoría</p>
-      <ul class="filter-cats" role="list" aria-labelledby="fg-categoria">${rows}</ul>
-    </div>`;
+  return filterAccordion("category", "Categoría", `<ul class="filter-cats" role="list" aria-label="Categorías">${rows}</ul>`);
 }
 
 function panelCheckboxGroup(key) {
-  if (key === "sizes") return getSizeGroups().map((group) => panelCheckboxOptions(key, group.title, group.options)).join("");
-  return panelCheckboxOptions(key, FACET_DEFS[key].title, getFacetOptions(key));
+  if (key === "sizes") {
+    const category = useHierarchy() ? catalogState.family : catalogState.category;
+    const groups = getSizeGroups();
+    if (["todos", "destacados"].includes(category) && !catalogState.sizes.length) {
+      return filterAccordion("sizes", "Tamaño", '<p class="filter-accordion__help">Primero selecciona una categoría en la lista de arriba.</p>', {
+        hint: "Elige una categoría para ver sus tamaños",
+      });
+    }
+    if (!groups.length) return "";
+    const title = sizeContext().protein ? "Peso (lb)" : "Tamaño";
+    const content = groups.map((group) => panelCheckboxOptions(key, group.title, group.options, groups.length > 1)).join("");
+    return filterAccordion(key, title, content, { count: catalogState.sizes.length });
+  }
+  const options = getFacetOptions(key);
+  if (!options.length) return "";
+  return filterAccordion(key, FACET_DEFS[key].title, panelCheckboxOptions(key, "", options), { count: catalogState[key].length });
 }
 
-function panelCheckboxOptions(key, title, options) {
+function panelCheckboxOptions(key, title, options, showTitle = false) {
   if (!options.length) return "";
 
   const selected = catalogState[key];
@@ -684,59 +719,47 @@ function panelCheckboxOptions(key, title, options) {
     : "";
 
   return `
-    <div class="filter-group">
-      <p class="filter-group__legend">${escapeHTML(title)}</p>
+    <div class="filter-option-group">
+      ${showTitle ? `<p class="filter-group__legend">${escapeHTML(title)}</p>` : ""}
       <div class="filter-checks">${checks}${more}</div>
     </div>`;
 }
 
-function panelPriceGroup() {
+function panelPriceGroup(radioName = "catalog-price") {
   const options = getPriceOptions();
   if (!options.length) return "";
 
   const row = (value, label, count, checked) => `
     <label class="filter-check filter-check--radio">
-      <input type="radio" name="catalog-price" class="filter-check__input" data-facet-radio="price" value="${escapeHTML(value)}"${checked ? " checked" : ""}${count != null ? ` aria-label="${escapeHTML(facetOptionAria(label, count, checked))}"` : ""}>
+      <input type="radio" name="${escapeHTML(radioName)}" class="filter-check__input" data-facet-radio="price" value="${escapeHTML(value)}"${checked ? " checked" : ""}${count != null ? ` aria-label="${escapeHTML(facetOptionAria(label, count, checked))}"` : ""}>
       <span class="filter-check__box filter-check__box--radio" aria-hidden="true"></span>
       <span class="filter-check__label">${escapeHTML(label)}</span>
       ${count != null ? `<span class="filter-check__count" aria-hidden="true">${count}</span>` : ""}
     </label>`;
 
-  return `
-    <div class="filter-group">
-      <p class="filter-group__legend">Precio</p>
-      <div class="filter-checks">
+  return filterAccordion("price", "Precio", `<div class="filter-checks">
         ${row("", "Cualquiera", null, !catalogState.price)}
         ${options.map((o) => row(o.value, o.label, o.count, o.value === catalogState.price)).join("")}
-      </div>
-    </div>`;
+      </div>`, { count: catalogState.price ? 1 : 0 });
 }
 
 function panelToggleGroup() {
   const count = getAvailableCount();
   const on = catalogState.available;
-  return `
-    <div class="filter-group">
-      <p class="filter-group__legend">Disponibilidad</p>
-      <div class="filter-checks">
+  return filterAccordion("available", "Disponibilidad", `<div class="filter-checks">
         <label class="filter-check filter-check--switch">
           <input type="checkbox" class="filter-check__input" data-facet-toggle="available"${on ? " checked" : ""} aria-label="${escapeHTML(facetOptionAria("Solo disponibles", count, on))}">
           <span class="filter-switch" aria-hidden="true"></span>
           <span class="filter-check__label">Solo disponibles</span>
           <span class="filter-check__count" aria-hidden="true">${count}</span>
         </label>
-      </div>
-    </div>`;
+      </div>`, { count: on ? 1 : 0 });
 }
 
 function panelSortGroup() {
-  return `
-    <div class="filter-group">
-      <p class="filter-group__legend">Ordenar</p>
-      <div class="filter-chips">
+  return filterAccordion("sort", "Ordenar", `<div class="filter-chips">
         ${SORT_OPTIONS.map((o) => `<button type="button" class="filter-chip${o.value === catalogState.sort ? " is-active" : ""}" data-sort="${o.value}" aria-pressed="${o.value === catalogState.sort}">${escapeHTML(o.label)}</button>`).join("")}
-      </div>
-    </div>`;
+      </div>`, { count: catalogState.sort !== "recomendados" ? 1 : 0 });
 }
 
 // Reconstruye el contenido del panel desde el estado (contadores reactivos),
@@ -752,18 +775,25 @@ function renderFilterPanel(container, { includeCategory = false, includeSort = f
     else if (active.dataset.facetRadio) restore = `[data-facet-radio="${active.dataset.facetRadio}"][value="${CSS.escape(active.value)}"]`;
     else if (active.dataset.facetToggle) restore = `[data-facet-toggle="${active.dataset.facetToggle}"]`;
     else if (active.dataset.sort) restore = `[data-sort="${CSS.escape(active.dataset.sort)}"]`;
+    else if (active.dataset.filterSummary) restore = `[data-filter-summary="${active.dataset.filterSummary}"]`;
+    else if (active.dataset.family) restore = `[data-family="${CSS.escape(active.dataset.family)}"]`;
+    else if (active.dataset.type) restore = `[data-type="${CSS.escape(active.dataset.type)}"]`;
+    else if (active.dataset.category) restore = `[data-category="${CSS.escape(active.dataset.category)}"]`;
   }
 
   const parts = [];
-  if (includeSort) parts.push(panelSortGroup());
   if (includeCategory) parts.push(panelCategoryGroup());
   parts.push(panelCheckboxGroup("sizes"));
-  parts.push(panelToggleGroup());
-  parts.push(panelPriceGroup());
-  parts.push(panelCheckboxGroup("goals"));
+  parts.push(panelPriceGroup(includeSort ? "catalog-price-sheet" : "catalog-price-sidebar"));
   parts.push(panelCheckboxGroup("brands"));
+  parts.push(panelCheckboxGroup("goals"));
+  parts.push(panelToggleGroup());
+  if (includeSort) parts.push(panelSortGroup());
+  const selection = getActiveFilterChips().map((chip) => chip.label).join(" · ");
+  if (selection) parts.push(`<p class="filter-panel__selection" aria-label="Filtros seleccionados">${escapeHTML(selection)}</p>`);
 
   container.innerHTML = parts.join("");
+  window.javyIcons?.enhance?.(container);
   container.scrollTop = scrollPos;
   if (restore) container.querySelector(restore)?.focus?.({ preventScroll: true });
 }
@@ -838,16 +868,18 @@ function bindFilterPanel(container) {
   container._panelBound = true;
   container.addEventListener("change", onFilterPanelChange);
   container.addEventListener("click", onFilterPanelClick);
+  container.addEventListener("toggle", onFilterGroupToggle, true);
 }
 
 function renderFilters() {
-  if (!catalogFilters) return;
-
-  if (useHierarchy()) {
-    renderFamilyFilters();
-    renderTypeFilters();
-  } else {
-    renderFlatFilters();
+  // Los paneles siguen funcionando sin las antiguas filas de chips móviles.
+  if (catalogFilters) {
+    if (useHierarchy()) {
+      renderFamilyFilters();
+      renderTypeFilters();
+    } else {
+      renderFlatFilters();
+    }
   }
 
   renderPanels();
@@ -942,10 +974,7 @@ let renderedCount = 0;
 
 function updateCatalogCount() {
   const total = currentResults.length;
-  const label = total === 1 ? "producto encontrado" : "productos encontrados";
-  catalogCount.textContent = renderedCount < total
-    ? `Mostrando ${renderedCount} de ${total} ${label}`
-    : `${total} ${label}`;
+  catalogCount.textContent = `${total} ${total === 1 ? "producto" : "productos"}`;
 }
 
 // Región viva aparte del contador visible: anuncia el total solo al cambiar
@@ -1096,6 +1125,8 @@ function hasActiveFilters() {
 }
 
 function resetFilters() {
+  openFilterGroups.clear();
+  openFilterGroups.add("category");
   catalogState.query = "";
   catalogState.category = "todos";
   catalogState.family = "todos";
@@ -1108,6 +1139,8 @@ function resetFilters() {
   if (searchInput) searchInput.value = "";
   if (searchClear) searchClear.hidden = true;
   commitWithFilters();
+  catalogSidebar?.scrollTo?.({ top: 0 });
+  filterSheetEl?.querySelector(".filter-sheet__body")?.scrollTo?.({ top: 0 });
 }
 
 // Recupera la etiqueta original (con acentos/mayúsculas) a partir del slug guardado.
@@ -1164,6 +1197,7 @@ function renderActiveFilters() {
   if (!catalogActiveFilters) return;
 
   const chips = getActiveFilterChips();
+  if (catalogResultsClear) catalogResultsClear.hidden = chips.length === 0;
   if (!chips.length) {
     catalogActiveFilters.hidden = true;
     catalogActiveFilters.innerHTML = "";
@@ -1174,11 +1208,10 @@ function renderActiveFilters() {
   catalogActiveFilters.innerHTML = chips.map((chip) => `
     <button class="catalog-active-filter" type="button" data-filter-key="${chip.key}" data-filter-value="${escapeHTML(chip.value || "")}" aria-label="Quitar filtro: ${escapeHTML(chip.label)}">
       ${escapeHTML(chip.label)}<span class="catalog-active-filter__x" aria-hidden="true">×</span>
-    </button>`).join("")
-    + (chips.length > 1
-      ? '<button class="catalog-active-filter catalog-active-filter--clear" type="button" data-filter-key="all">Limpiar todo</button>'
-      : "");
+    </button>`).join("");
 }
+
+catalogResultsClear?.addEventListener("click", resetFilters);
 
 catalogActiveFilters?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-filter-key]");
@@ -1198,6 +1231,7 @@ catalogActiveFilters?.addEventListener("click", (event) => {
       catalogState.family = "todos";
       catalogState.type = "todos";
       catalogState.sizes = [];
+      openFilterGroups.delete("sizes");
       break;
     case "type":
       catalogState.type = "todos";
@@ -1205,6 +1239,7 @@ catalogActiveFilters?.addEventListener("click", (event) => {
     case "category":
       catalogState.category = "todos";
       catalogState.sizes = [];
+      openFilterGroups.delete("sizes");
       break;
     case "goals":
     case "brands":
@@ -1458,7 +1493,10 @@ function commitWithFilters(pushHistory = false) {
 function selectCategory(button) {
   // Modo jerárquico: familia o tipo.
   if (button.dataset.family !== undefined) {
-    if (catalogState.family !== button.dataset.family) catalogState.sizes = [];
+    if (catalogState.family !== button.dataset.family) {
+      catalogState.sizes = [];
+      openFilterGroups.delete("sizes");
+    }
     catalogState.family = button.dataset.family || "todos";
     catalogState.type = "todos";
     commitWithFilters(true);
@@ -1471,7 +1509,10 @@ function selectCategory(button) {
   }
 
   // Modo plano (fallback). commitState re-renderiza los chips con el activo.
-  if (catalogState.category !== button.dataset.category) catalogState.sizes = [];
+  if (catalogState.category !== button.dataset.category) {
+    catalogState.sizes = [];
+    openFilterGroups.delete("sizes");
+  }
   catalogState.category = button.dataset.category || "todos";
   commitState(true);
 }
