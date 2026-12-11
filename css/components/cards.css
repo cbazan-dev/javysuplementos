@@ -98,9 +98,6 @@
 
 /* En claro la sombra negra bajo el recorte del producto se ve como una mancha
    flotando sobre el fondo blanco: se saca en vez de solo atenuarla. */
-:root[data-theme="light"] .product-card__media img {
-  filter: none;
-}
 
 /* Enlaces reales a la página de producto (SEO + UX) */
 .product-card__media-link {

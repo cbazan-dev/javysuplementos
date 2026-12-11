@@ -120,9 +120,6 @@
 
 /* En claro la sombra negra bajo el recorte del producto se ve como una mancha
    flotando sobre el fondo blanco: se saca en vez de solo atenuarla. */
-:root[data-theme="light"] .pdp__img {
-  filter: none;
-}
 
 /* ---------- Panel de compra ---------- */
 
