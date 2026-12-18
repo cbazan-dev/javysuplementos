@@ -1,6 +1,7 @@
 # Publicación automática del catálogo
 
-El guardado correcto de un producto solicita una publicación. GitHub prepara el
+El panel agrupa durante 30 segundos los cambios públicos de productos, categorías
+y precios. Los cambios exclusivos de precios internos se guardan aparte. GitHub prepara el
 sitio con el código aprobado de `main` y datos públicos de lectura de Supabase.
 Los cambios de código se revisan mediante PR `dev → main`.
 
@@ -36,9 +37,16 @@ Las pruebas usan datos ficticios y servicios simulados.
 7. Tras comprobar ese recorrido, revisar e integrar el PR del panel. El inventario
    publicado permite verificar las solicitudes automáticas después de guardar.
 
-El panel distinguirá guardado y publicación. Una publicación fallida puede
-reintentarse sin guardar el producto de nuevo. Se consulta cada ejecución por su
-referencia y se muestra **Enlace listo** tras verificar el inventario y la página.
+El panel confirma el guardado una sola vez. **Productos → Más acciones → Copiar
+enlace** ofrece la ficha por ID para productos activos y usa la dirección corta
+cuando el inventario y el HTML de la ficha coinciden.
+
+**Ajustes → Estado** muestra el seguimiento y permite reintentar un fallo
+recuperable sin guardar otra vez. Cada navegador conserva el lote por usuario.
+Si se cierra antes de enviarlo, el envío se reanuda al volver al panel.
+Una ejecución iniciada sigue en GitHub. Hay tres reintentos automáticos ante
+fallos temporales y un plazo de seguimiento de 15 minutos que se conserva al
+recargar. Si falta el inventario, el estado indica **Sin configurar**.
 El marcado de huella en el HTML permite la inserción de analítica de Cloudflare
 sin confundirla con una versión antigua de la ficha.
 

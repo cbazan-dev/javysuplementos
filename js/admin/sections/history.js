@@ -3,10 +3,10 @@
    panel (quién creó/editó/eliminó qué) con filtros y paginación "Ver más".
    Lee de window.catalogDb.getActivityLog(). Degrada elegante si no hay tabla.
    ============================================================================ */
-import { state } from "../state.js?v=adm-12535076";
-import { esc, ico } from "../helpers.js?v=adm-12535076";
-import { paint } from "../view.js?v=adm-12535076";
-import { emptyFeature } from "../ui.js?v=adm-12535076";
+import { state } from "../state.js?v=adm-96a1ac91";
+import { esc, ico } from "../helpers.js?v=adm-96a1ac91";
+import { paint } from "../view.js?v=adm-96a1ac91";
+import { emptyFeature } from "../ui.js?v=adm-96a1ac91";
 
 const PAGE = 30;
 

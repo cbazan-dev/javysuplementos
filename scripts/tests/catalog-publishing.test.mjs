@@ -43,6 +43,7 @@ test("mismos datos conservan contenido y fechas, incluso con fechas previas de o
   const first = await generate(dir, fixture());
   assert.equal(first.run.status, 0, first.run.stderr);
   const previous = first.manifest;
+  assert.ok(Number.isFinite(Date.parse(previous.published_at)));
   for (const entry of Object.values(previous.files)) entry.lastmod = "2025-01-02";
   const second = await generate(dir, fixture(), previous, "second");
   assert.equal(second.run.status, 0, second.run.stderr);

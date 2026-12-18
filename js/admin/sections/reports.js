@@ -3,11 +3,11 @@
    actividad, con fecha de generación, vista en pantalla, impresión y PDF
    (guardar en el dispositivo o compartir).
    ============================================================================ */
-import { state, catById, families, typesOf } from "../state.js?v=adm-12535076";
-import { esc, ico, peso, pesoOpt, hasOffer, discountPct, isAvailable, isMissingImage, agoLabel } from "../helpers.js?v=adm-12535076";
-import { paint } from "../view.js?v=adm-12535076";
-import { toast, progressOverlay } from "../ui.js?v=adm-12535076";
-import { buildTable, printReport, slugify, buildReportPDF, saveOrShare } from "../export.js?v=adm-12535076";
+import { state, catById, families, typesOf } from "../state.js?v=adm-96a1ac91";
+import { esc, ico, peso, pesoOpt, hasOffer, discountPct, isAvailable, isMissingImage, agoLabel } from "../helpers.js?v=adm-96a1ac91";
+import { paint } from "../view.js?v=adm-96a1ac91";
+import { toast, progressOverlay } from "../ui.js?v=adm-96a1ac91";
+import { buildTable, printReport, slugify, buildReportPDF, saveOrShare } from "../export.js?v=adm-96a1ac91";
 
 export function renderReportsTab(container) {
   paint(container, `

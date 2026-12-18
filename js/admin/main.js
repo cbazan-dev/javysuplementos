@@ -4,14 +4,15 @@
    El controlador está dividido en módulos bajo js/admin/:
    config · state · helpers · ui · view · data · shell · sections/* · drawers/*
    ============================================================================ */
-import { state } from "./state.js?v=adm-12535076";
-import { $, withTimeout } from "./helpers.js?v=adm-12535076";
-import { setGate, setGateError } from "./ui.js?v=adm-12535076";
-import { showViewError } from "./view.js?v=adm-12535076";
-import { loadAll } from "./data.js?v=adm-12535076";
-import { buildChrome, go } from "./shell.js?v=adm-12535076";
-import { startIdleGuard } from "./session.js?v=adm-12535076";
-import { resumeCatalogPublication } from "./publishing.js?v=adm-12535076";
+import { state } from "./state.js?v=adm-96a1ac91";
+import { $, withTimeout } from "./helpers.js?v=adm-96a1ac91";
+import { setGate, setGateError } from "./ui.js?v=adm-96a1ac91";
+import { showViewError } from "./view.js?v=adm-96a1ac91";
+import { loadAll } from "./data.js?v=adm-96a1ac91";
+import { buildChrome, go } from "./shell.js?v=adm-96a1ac91";
+import { startIdleGuard } from "./session.js?v=adm-96a1ac91";
+import { resumeCatalogPublication } from "./publishing.js?v=adm-96a1ac91";
+import { canWrite } from "./permissions.js?v=adm-96a1ac91";
 
 // Le avisa al watchdog de boot-guard.js que el grafo de módulos evaluó bien;
 // de acá en más los errores los muestra boot() en el gate.
@@ -42,7 +43,7 @@ async function boot() {
     $("#adminGate").hidden = true;
     $("#adminShell").hidden = false;
     go("dashboard");
-    resumeCatalogPublication();
+    resumeCatalogPublication(state.userId, canWrite());
 
     // Guardias de sesión: redirige si la sesión muere (logout en otra pestaña,
     // token revocado) y cierra por inactividad con aviso de cuenta regresiva.
