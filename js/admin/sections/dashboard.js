@@ -1,11 +1,11 @@
 /* ============================================================================
    Sección Dashboard: stats, centro de operaciones y últimos agregados.
    ============================================================================ */
-import { state } from "../state.js?v=adm-12535076";
-import { STALE_DAYS, HOME_MAX, HOME_MIN } from "../config.js?v=adm-12535076";
-import { $, esc, ico, imgTag, peso, isAvailable, isMissingImage, hasOffer, discountPct, daysSince, agoLabel, missingInternalPrices } from "../helpers.js?v=adm-12535076";
-import { setView } from "../view.js?v=adm-12535076";
-import { go, bindEditClicks } from "../shell.js?v=adm-12535076";
+import { state } from "../state.js?v=adm-96a1ac91";
+import { STALE_DAYS, HOME_MAX, HOME_MIN } from "../config.js?v=adm-96a1ac91";
+import { $, esc, ico, imgTag, peso, isAvailable, isMissingImage, hasOffer, discountPct, daysSince, agoLabel, missingInternalPrices } from "../helpers.js?v=adm-96a1ac91";
+import { setView } from "../view.js?v=adm-96a1ac91";
+import { go, bindEditClicks } from "../shell.js?v=adm-96a1ac91";
 
 export function renderDashboard() {
   const p = state.products;

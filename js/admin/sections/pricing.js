@@ -11,13 +11,13 @@
    `pending` y solo viajan los campos que realmente tocó, para no pisar precios
    que ni miró.
    ============================================================================ */
-import { state, families, typesOf, matchesCategoryFilter } from "../state.js?v=adm-12535076";
-import { $, esc, ico, imgTag, pesoOpt, hasOffer, discountPct, isAvailable, missingInternalPrices, wireImageFallbacks } from "../helpers.js?v=adm-12535076";
-import { setView } from "../view.js?v=adm-12535076";
-import { confirmModal, toast } from "../ui.js?v=adm-12535076";
-import { reloadProducts } from "../data.js?v=adm-12535076";
-import { canWrite, canManagePricing } from "../permissions.js?v=adm-12535076";
-import { publishCatalog } from "../publishing.js?v=adm-12535076";
+import { state, families, typesOf, matchesCategoryFilter } from "../state.js?v=adm-96a1ac91";
+import { $, esc, ico, imgTag, pesoOpt, hasOffer, discountPct, isAvailable, missingInternalPrices, wireImageFallbacks } from "../helpers.js?v=adm-96a1ac91";
+import { setView } from "../view.js?v=adm-96a1ac91";
+import { confirmModal, toast } from "../ui.js?v=adm-96a1ac91";
+import { reloadProducts } from "../data.js?v=adm-96a1ac91";
+import { canWrite, canManagePricing } from "../permissions.js?v=adm-96a1ac91";
+import { publishCatalog } from "../publishing.js?v=adm-96a1ac91";
 
 /* Los tres precios, en un solo sitio: la tabla, las cards y el guardado leen de
    acá, así que sumar un cuarto precio sería tocar solo esta lista. */
@@ -472,12 +472,18 @@ async function savePending(view, can) {
     for (const f of FIELDS) {
       if (has(draft, f.key)) payload[f.api] = draft[f.key];
     }
+    let saleSaved = false;
     try {
-      await window.catalogDb.setProductPricing(id, payload);
+      await window.catalogDb.setProductPricing(id, payload, () => { saleSaved = true; });
       if (Object.hasOwn(payload, "price")) publicSaved = true;
       saved += Object.keys(draft).length;
     } catch (error) {
-      failed.set(id, draft);
+      const remaining = { ...draft };
+      if (saleSaved) {
+        publicSaved = true;
+        delete remaining.price;
+      }
+      failed.set(id, remaining);
       lastError = error.message || String(error);
     }
   }
@@ -490,9 +496,10 @@ async function savePending(view, can) {
   await reloadProducts();
 
   if (failed.size) {
-    toast({ tone: "err", msg: `No se pudieron guardar ${failed.size} ${failed.size === 1 ? "producto" : "productos"}`, sub: lastError });
+    const msg = publicSaved || saved ? "Algunos precios quedaron sin guardar" : "No se pudieron guardar los precios";
+    toast({ tone: "err", msg, sub: lastError });
   } else {
-    toast({ tone: "ok", msg: `${saved} ${saved === 1 ? "precio actualizado" : "precios actualizados"}` });
+    toast({ msg: "Precios actualizados" });
   }
   renderPricing();
 }

@@ -1,7 +1,7 @@
 /* ============================================================================
    Render de la vista principal (#adminView) y pantalla de error de sección.
    ============================================================================ */
-import { $, esc, ico, wireImageFallbacks } from "./helpers.js?v=adm-12535076";
+import { $, esc, ico, wireImageFallbacks } from "./helpers.js?v=adm-96a1ac91";
 
 export function setView(html) {
   const view = $("#adminView");

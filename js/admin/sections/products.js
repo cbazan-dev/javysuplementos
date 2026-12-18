@@ -2,15 +2,15 @@
    Sección Productos: barra de búsqueda + filtros (familia + estado) y la
    tabla/cards con acciones por fila.
    ============================================================================ */
-import { state, families, typesOf, catById, matchesCategoryFilter } from "../state.js?v=adm-12535076";
-import { $, esc, ico, imgTag, peso, hasOffer, isAvailable, isMissingImage, stockTone, wireImageFallbacks } from "../helpers.js?v=adm-12535076";
-import { setView } from "../view.js?v=adm-12535076";
-import { bindEditClicks } from "../shell.js?v=adm-12535076";
-import { confirmModal, toast } from "../ui.js?v=adm-12535076";
-import { reloadProducts } from "../data.js?v=adm-12535076";
-import { openProductDrawer } from "../drawers/product-drawer.js?v=adm-12535076";
-import { publishSavedProduct } from "../publishing.js?v=adm-12535076";
-import { orderProducts } from "../product-order.js?v=adm-12535076";
+import { state, families, typesOf, catById, matchesCategoryFilter } from "../state.js?v=adm-96a1ac91";
+import { $, esc, ico, imgTag, peso, hasOffer, isAvailable, isMissingImage, stockTone, wireImageFallbacks } from "../helpers.js?v=adm-96a1ac91";
+import { setView } from "../view.js?v=adm-96a1ac91";
+import { bindEditClicks } from "../shell.js?v=adm-96a1ac91";
+import { confirmModal, promptModal, toast } from "../ui.js?v=adm-96a1ac91";
+import { reloadProducts } from "../data.js?v=adm-96a1ac91";
+import { openProductDrawer } from "../drawers/product-drawer.js?v=adm-96a1ac91";
+import { productLink, publishCatalog, publishSavedProduct } from "../publishing.js?v=adm-96a1ac91";
+import { orderProducts } from "../product-order.js?v=adm-96a1ac91";
 
 const STATUS_FILTERS = [
   ["all", "Todos"], ["available", "Disponibles"], ["home", "En inicio"], ["offers", "En oferta"], ["out", "Agotados"], ["noimg", "Sin imagen"],
@@ -171,6 +171,7 @@ export function renderProducts() {
       </div>
       <div class="ad-products__results" data-results tabindex="0" role="region" aria-label="Lista de productos">${resultsHTML(list)}</div>
       <div class="ad-product-menu" id="adminProductMenu" popover="auto" role="menu" aria-label="Acciones del producto" data-write-only>
+        <button type="button" role="menuitem" tabindex="-1" data-product-command="copy" hidden>${ico("share-2")}Copiar enlace</button>
         <button type="button" role="menuitem" tabindex="-1" data-product-command="duplicate">${ico("plus")}Duplicar producto</button>
         <button class="ad-product-menu__danger" type="button" role="menuitem" tabindex="-1" data-product-command="delete">${ico("trash")}Eliminar producto</button>
       </div>
@@ -283,13 +284,15 @@ function wireProductMenu(view) {
     if (same) return;
     trigger = button;
     menu.dataset.productId = button.dataset.productMore;
+    const product = state.products.find(p => String(p.id) === menu.dataset.productId);
+    menu.querySelector('[data-product-command="copy"]').hidden = product?.is_active !== true;
     menu.showPopover();
     button.setAttribute("aria-expanded", "true");
     const rect = button.getBoundingClientRect();
     const box = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(rect.right - box.width, window.innerWidth - box.width - 8))}px`;
     menu.style.top = `${Math.max(8, rect.bottom + box.height + 6 > window.innerHeight ? rect.top - box.height - 6 : rect.bottom + 6)}px`;
-    const items = menu.querySelectorAll("[role=menuitem]");
+    const items = menu.querySelectorAll("[role=menuitem]:not([hidden])");
     items[last ? items.length - 1 : 0].focus({ preventScroll: true });
   };
   menu.addEventListener("toggle", (e) => { if (e.newState === "closed") close(); });
@@ -300,8 +303,9 @@ function wireProductMenu(view) {
     if (!command) return;
     const id = menu.dataset.productId;
     close(true);
-    if (command.dataset.productCommand === "duplicate") duplicateProduct(id);
-    else deleteProductFlow(id);
+    if (command.dataset.productCommand === "copy") void copyProductLink(id);
+    else if (command.dataset.productCommand === "duplicate") duplicateProduct(id);
+    else if (command.dataset.productCommand === "delete") deleteProductFlow(id);
   }, { signal: events.signal });
   view.addEventListener("keydown", (e) => {
     const button = e.target.closest("[data-product-more]");
@@ -313,7 +317,7 @@ function wireProductMenu(view) {
     else if (e.key === "Tab") close(true);
     else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
       e.preventDefault();
-      const items = Array.from(menu.querySelectorAll("[role=menuitem]"));
+      const items = Array.from(menu.querySelectorAll("[role=menuitem]:not([hidden])"));
       const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 :
         (items.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next].focus();
@@ -324,6 +328,23 @@ function wireProductMenu(view) {
   const resize = new ResizeObserver(() => close());
   resize.observe(view.querySelector(".ad-products"));
   view.addEventListener("admin:view-leave", () => { close(); resize.disconnect(); events.abort(); }, { once: true });
+}
+
+async function copyProductLink(id) {
+  if (!state.products.some(p => String(p.id) === id && p.is_active === true)) return;
+  const link = productLink(id);
+  try {
+    // Safari requiere iniciar la copia dentro del gesto, antes de verificar la ficha.
+    if (window.ClipboardItem && navigator.clipboard?.write) {
+      const text = link.then(url => new Blob([url], { type: "text/plain" }));
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+    } else {
+      await navigator.clipboard.writeText(await link);
+    }
+    toast({ msg: "Enlace copiado" });
+  } catch (_) {
+    await promptModal({ title: "Copiar enlace", label: "Copia esta dirección", value: await link, confirmLabel: "Listo" });
+  }
 }
 
 async function duplicateProduct(id) {
@@ -338,9 +359,10 @@ async function toggleAvailabilityFlow(id) {
   const next = !isAvailable(p);
   try {
     await window.catalogDb.setProductAvailability(p.id, next);
-    publishSavedProduct(p.id);
+    if (next) publishSavedProduct(p.id);
+    else publishCatalog();
     await reloadProducts();
-    toast({ tone: next ? "ok" : "err", msg: next ? "Producto visible" : "Producto oculto", sub: p.name });
+    toast({ msg: next ? "Producto disponible" : "Producto oculto", sub: p.name });
     renderProducts();
   } catch (e) { toast({ tone: "err", msg: "No se pudo cambiar", sub: e.message }); }
 }
@@ -352,9 +374,9 @@ async function deleteProductFlow(id) {
   if (!ok) return;
   try {
     await window.catalogDb.deleteProduct(p.id);
-    publishSavedProduct(p.id);
+    publishCatalog();
     await reloadProducts();
-    toast({ tone: "err", msg: "Producto eliminado", sub: p.name });
+    toast({ msg: "Producto eliminado", sub: p.name });
     renderProducts();
   } catch (e) { toast({ tone: "err", msg: "No se pudo eliminar", sub: e.message }); }
 }

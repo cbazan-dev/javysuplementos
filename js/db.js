@@ -271,6 +271,7 @@ function normalizeProductFromDb(product) {
     description: descriptionText,
     description_short: descriptionShort,
     description_long: descriptionText,
+    is_active: product.is_active,
     available,
     is_available: available,
     featured,
@@ -1168,7 +1169,7 @@ function parsePriceOrThrow(value, label) {
 //
 // Devuelve el producto normalizado si se tocó products; si sólo se tocaron los
 // precios internos, devuelve { id, name, reseller_price, javy_price }.
-async function setProductPricing(id, { price, oldPrice, resellerPrice, javyPrice } = {}) {
+async function setProductPricing(id, { price, oldPrice, resellerPrice, javyPrice } = {}, onPublicSaved) {
   ensureSupabaseForWrite();
 
   const touchesPublic = price !== undefined || oldPrice !== undefined;
@@ -1214,6 +1215,9 @@ async function setProductPricing(id, { price, oldPrice, resellerPrice, javyPrice
 
     if (error) throw error;
     result = normalizeProductFromDb(data);
+    // La venta ya cambió aunque la escritura posterior de precios privados falle.
+    productsCache = null;
+    onPublicSaved?.();
 
     if (price !== undefined && Number(prev?.price || 0) !== Number(result.price || 0)) {
       changes.push({ field: "precio", from: priceLabel(prev?.price), to: priceLabel(result.price) });

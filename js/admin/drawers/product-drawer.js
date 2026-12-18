@@ -3,15 +3,15 @@
    imagen, chips de sabores/tags, objetivos, validación inline y guardado con
    sincronización de sabores. Comportamiento idéntico al monolito original.
    ============================================================================ */
-import { state, catById, families, typesOf } from "../state.js?v=adm-12535076";
-import { canManagePricing } from "../permissions.js?v=adm-12535076";
-import { PLACEHOLDER, HOME_MAX, GOAL_SUGGESTIONS } from "../config.js?v=adm-12535076";
-import { $, esc, ico } from "../helpers.js?v=adm-12535076";
-import { field, affix, switchRow, switchMarkup, chipTag, bindChips, confirmModal, toast } from "../ui.js?v=adm-12535076";
-import { requestRerender } from "../shell.js?v=adm-12535076";
-import { reloadProducts } from "../data.js?v=adm-12535076";
-import { openImageCropper } from "../image-cropper.js?v=adm-12535076";
-import { publishSavedProduct } from "../publishing.js?v=adm-12535076";
+import { state, catById, families, typesOf } from "../state.js?v=adm-96a1ac91";
+import { canManagePricing } from "../permissions.js?v=adm-96a1ac91";
+import { PLACEHOLDER, HOME_MAX, GOAL_SUGGESTIONS } from "../config.js?v=adm-96a1ac91";
+import { $, esc, ico } from "../helpers.js?v=adm-96a1ac91";
+import { field, affix, switchRow, switchMarkup, chipTag, bindChips, confirmModal, toast } from "../ui.js?v=adm-96a1ac91";
+import { requestRerender } from "../shell.js?v=adm-96a1ac91";
+import { reloadProducts } from "../data.js?v=adm-96a1ac91";
+import { openImageCropper } from "../image-cropper.js?v=adm-96a1ac91";
+import { publishSavedProduct, publishCatalog } from "../publishing.js?v=adm-96a1ac91";
 
 // Arreglos de texto (beneficios/uso/descripción) ⇄ textarea (una línea por ítem).
 const linesToText = (v) => Array.isArray(v) ? v.join("\n") : (v || "");
@@ -654,8 +654,33 @@ export function openProductDrawer(product, opts = {}) {
     return Object.values(errs).every((v) => !v);
   }
 
-  // save
+  function publicValues() {
+    const noFlavor = noFlavorSwitch.checked;
+    return {
+      name: fEl("name").value.trim(),
+      brand: fEl("brand").value.trim(),
+      presentation: fEl("presentation").value.trim(),
+      price: fEl("price").value.trim(),
+      old_price: fEl("old_price").value.trim(),
+      description_short: fEl("description_short").value.trim(),
+      description_long: fEl("description_long").value.trim(),
+      beneficios: textToLines(fEl("beneficios").value),
+      uso: textToLines(fEl("uso").value),
+      home_order: (overlay.querySelector('[data-f="home_order"]') || {}).value || "",
+      available: overlay.querySelector('[data-sw="available"]').checked,
+      featured: overlay.querySelector('[data-sw="featured"]').checked,
+      home: overlay.querySelector('[data-sw="home"]').checked,
+      flavors: noFlavor ? [] : flavorRows.map((f) => ({ name: f.name, available: f.available })),
+      flavor_mode: noFlavor ? "no_flavor" : (flavorRows.length ? "has_flavors" : "needs_review"),
+      tags: [...tagNames],
+      goals: Array.from(goalSet),
+    };
+  }
+
+  // Comparar lo que el formulario realmente muestra, incluso si aplicó valores por defecto.
+  const initialPublic = JSON.stringify([famId, typeId, publicValues()]);
   async function doSave() {
+    if (get("[data-save]").disabled) return;
     touched = true;
     if (!validate()) {
       const firstErr = railItems.find((b) => b.classList.contains("has-error"));
@@ -673,34 +698,24 @@ export function openProductDrawer(product, opts = {}) {
     const saveBtn = get("[data-save]");
     saveBtn.disabled = true;
     saveBtn.textContent = "Guardando…";
-    const noFlavor = noFlavorSwitch.checked;
     try {
-      await saveProduct({
-        isNew, data, famId, typeId, draftImageFile,
-        values: {
-          name: fEl("name").value.trim(),
-          brand: fEl("brand").value.trim(),
-          presentation: fEl("presentation").value.trim(),
-          price: fEl("price").value.trim(),
-          old_price: fEl("old_price").value.trim(),
-          // undefined = el campo no existe (migración sin aplicar) → no tocar.
-          reseller_price: fEl("reseller_price") ? fEl("reseller_price").value.trim() : undefined,
-          javy_price: fEl("javy_price") ? fEl("javy_price").value.trim() : undefined,
-          description_short: fEl("description_short").value.trim(),
-          description_long: fEl("description_long").value.trim(),
-          beneficios: textToLines(fEl("beneficios").value),
-          uso: textToLines(fEl("uso").value),
-          home_order: (overlay.querySelector('[data-f="home_order"]') || {}).value || "",
-          available: overlay.querySelector('[data-sw="available"]').checked,
-          featured: overlay.querySelector('[data-sw="featured"]').checked,
-          home: overlay.querySelector('[data-sw="home"]').checked,
-          flavors: noFlavor ? [] : flavorRows.map((f) => ({ name: f.name, available: f.available })),
-          flavor_mode: noFlavor ? "no_flavor" : (flavorRows.length ? "has_flavors" : "needs_review"),
-          tags: tagNames,
-          goals: Array.from(goalSet),
-        },
-        originalFlavors: product ? (product.flavors || []) : [],
-      });
+      const values = publicValues();
+      const publicChanged = isNew || draftImageFile.file || draftImageFile.cleared
+        || initialPublic !== JSON.stringify([famId, typeId, values]);
+      values.reseller_price = fEl("reseller_price")?.value.trim();
+      values.javy_price = fEl("javy_price")?.value.trim();
+      if (publicChanged) {
+        await saveProduct({
+          isNew, data, famId, typeId, draftImageFile, values,
+          originalFlavors: product?.flavors || [],
+        });
+      } else {
+        // Los precios privados no deben reescribir la ficha pública ni generar una publicación.
+        await saveInternalPrices(data.id, { isNew, data, values });
+        await reloadProducts();
+        toast({ msg: "Cambios guardados", sub: values.name });
+        requestRerender();
+      }
       dirty = false;
       close();
     } catch (e) {
@@ -783,14 +798,27 @@ async function saveProduct(ctx) {
   const flavorsSaved = await syncFlavorsOnSave(saved.id, originalFlavors, values.flavors);
 
   // precios internos: viven en otra tabla, así que van en su propia escritura
-  await saveInternalPrices(saved.id, { isNew, data, values });
-
-  if (flavorsSaved) publishSavedProduct(saved.id);
-  else toast({ tone: "err", msg: "Producto guardado, pero faltan cambios de sabores",
-    sub: "Revisa los sabores antes de publicar su página." });
+  const missing = [];
+  if (!flavorsSaved) missing.push("sabores");
+  try {
+    await saveInternalPrices(saved.id, { isNew, data, values });
+  } catch (_) {
+    missing.push("precios internos");
+  }
+  if (flavorsSaved) {
+    if (values.available) publishSavedProduct(saved.id);
+    else publishCatalog();
+  }
 
   await reloadProducts();
-  toast({ tone: "ok", msg: isNew ? "Producto creado" : "Cambios guardados", sub: values.name });
+  if (missing.length) {
+    toast({ tone: "err", msg: "Producto guardado parcialmente", sub: "Revisa los cambios de " + missing.join(" y ") + "." });
+  } else {
+    const visibilityChanged = data.available !== values.available;
+    let msg = isNew ? "Producto creado" : "Cambios guardados";
+    if (!isNew && visibilityChanged) msg = values.available ? "Producto disponible" : "Producto oculto";
+    toast({ msg, sub: values.name });
+  }
   // re-render de la sección activa (equivale al if/else del monolito original)
   requestRerender();
 }
@@ -799,7 +827,7 @@ async function saveProduct(ctx) {
    producto y guardarlo sin mirar la sección de precios reescribiría lo que otro
    admin acabara de cargar desde la sección Precios.
 
-   Si falla, no tira abajo el guardado: la ficha ya quedó bien y se avisa. */
+   El llamador distingue un fallo parcial de uno que impidió guardar la ficha. */
 async function saveInternalPrices(productId, { isNew, data, values }) {
   const payload = {};
   const changed = (key, apiKey) => {
@@ -810,11 +838,7 @@ async function saveInternalPrices(productId, { isNew, data, values }) {
   changed("javy_price", "javyPrice");
   if (!Object.keys(payload).length) return;
 
-  try {
-    await window.catalogDb.setProductPricing(productId, payload);
-  } catch (error) {
-    toast({ tone: "err", msg: "El producto se guardó, pero no sus precios internos", sub: error.message || String(error) });
-  }
+  await window.catalogDb.setProductPricing(productId, payload);
 }
 
 async function syncFlavorsOnSave(productId, originalFlavors, desiredFlavors) {

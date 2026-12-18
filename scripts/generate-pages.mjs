@@ -1019,6 +1019,10 @@ async function main() {
   manifest.publication_id = manifest.content_hash === previous.content_hash
     ? previous.publication_id
     : (process.env.CATALOG_PUBLICATION_ID || `local-${manifest.content_hash.slice(0, 12)}`);
+  // La fecha del paquete se conserva si no hay cambios y no interviene en su huella.
+  manifest.published_at = manifest.content_hash === previous.content_hash
+    ? previous.published_at
+    : new Date().toISOString();
   generated.set(MANIFEST_FILE, JSON.stringify(manifest, null, 2) + "\n");
 
   // Se prepara todo antes de escribir. Nunca se eliminan carpetas fuente.

@@ -2,11 +2,13 @@
    Sección Ajustes con pestañas: Estado del sistema · Historial · Informes.
    La pestaña activa vive en state.settingsTab; cambiarla re-renderiza la sección.
    ============================================================================ */
-import { state, families } from "../state.js?v=adm-12535076";
-import { esc, ico } from "../helpers.js?v=adm-12535076";
-import { setView, paint } from "../view.js?v=adm-12535076";
-import { renderHistoryTab } from "./history.js?v=adm-12535076";
-import { renderReportsTab } from "./reports.js?v=adm-12535076";
+import { state, families } from "../state.js?v=adm-96a1ac91";
+import { esc, ico } from "../helpers.js?v=adm-96a1ac91";
+import { setView, paint } from "../view.js?v=adm-96a1ac91";
+import { renderHistoryTab } from "./history.js?v=adm-96a1ac91";
+import { renderReportsTab } from "./reports.js?v=adm-96a1ac91";
+import { observePublication, publicationStatus, retryPublication } from "../publishing.js?v=adm-96a1ac91";
+import { canWrite } from "../permissions.js?v=adm-96a1ac91";
 
 const TABS = [
   { key: "estado", label: "Estado", icon: "settings" },
@@ -39,11 +41,11 @@ export function renderSettings() {
   const body = view.querySelector("#adSettingsBody");
   if (active === "historial") renderHistoryTab(body);
   else if (active === "informes") renderReportsTab(body);
-  else renderStatusTab(body);
+  else renderStatusTab(body, view);
 }
 
 /* ----------------------------- Estado del sistema ----------------------------- */
-function renderStatusTab(body) {
+function renderStatusTab(body, view) {
   // JAVY_WHATSAPP_NUMBER es un global lexical de js/whatsapp-config.js (script clásico).
   const wa = (typeof JAVY_WHATSAPP_NUMBER !== "undefined" && JAVY_WHATSAPP_NUMBER) || "—";
   const cards = [
@@ -54,7 +56,7 @@ function renderStatusTab(body) {
   ];
   paint(body, `
     <div class="ad-section-intro">
-      <div><p class="ad-kicker">Sistema</p><p>Estado de los servicios que mantienen la tienda en línea. Solo informativo.</p></div>
+      <div><p class="ad-kicker">Sistema</p><p>Estado de los servicios que mantienen la tienda en línea.</p></div>
     </div>
     <div class="ad-status-grid">
       ${cards.map((s) => `
@@ -63,5 +65,29 @@ function renderStatusTab(body) {
           <span class="ad-status__value">${s.value}</span>
           <span class="ad-status__hint">${s.hint}</span>
         </div>`).join("")}
+      <div class="ad-status" data-publication>
+        <div class="ad-status__top"><span class="ad-status__dot"></span><span class="ad-status__label">Publicación del catálogo</span></div>
+        <span class="ad-status__value" role="status"></span>
+        <span class="ad-status__hint" data-detail></span>
+        <span class="ad-status__hint" data-date hidden></span>
+        <button class="ad-btn ad-btn--ghost ad-btn--sm" type="button" hidden>Reintentar publicación</button>
+      </div>
     </div>`);
+  const card = body.querySelector("[data-publication]");
+  const retry = card.querySelector("button");
+  retry.addEventListener("click", retryPublication);
+  const unsubscribe = observePublication(() => {
+    const status = publicationStatus();
+    card.querySelector(".ad-status__dot").className = "ad-status__dot ad-status__dot--" + status.tone;
+    card.querySelector(".ad-status__value").textContent = status.label;
+    card.querySelector("[data-detail]").textContent = status.hint;
+    const date = card.querySelector("[data-date]");
+    date.hidden = !Number.isFinite(Date.parse(status.publishedAt));
+    if (!date.hidden) {
+      const formatted = new Date(status.publishedAt).toLocaleString("es-PA", { dateStyle: "short", timeStyle: "short" });
+      date.textContent = "Última publicación verificada · " + formatted;
+    }
+    retry.hidden = !canWrite() || !status.retry;
+  });
+  view.addEventListener("admin:view-leave", unsubscribe, { once: true });
 }

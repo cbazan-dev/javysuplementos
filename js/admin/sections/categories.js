@@ -1,11 +1,11 @@
 /* ============================================================================
    Sección Categorías: familias y tipos (jerarquía), editar, ocultar y borrar.
    ============================================================================ */
-import { state, families, typesOf, catById } from "../state.js?v=adm-12535076";
-import { $, esc, ico } from "../helpers.js?v=adm-12535076";
-import { setView } from "../view.js?v=adm-12535076";
-import { emptyFeature, promptModal, confirmModal, toast, ensureMenuListeners } from "../ui.js?v=adm-12535076";
-import { publishCatalog } from "../publishing.js?v=adm-12535076";
+import { state, families, typesOf, catById } from "../state.js?v=adm-96a1ac91";
+import { $, esc, ico } from "../helpers.js?v=adm-96a1ac91";
+import { setView } from "../view.js?v=adm-96a1ac91";
+import { emptyFeature, promptModal, confirmModal, toast, ensureMenuListeners } from "../ui.js?v=adm-96a1ac91";
+import { publishCatalog } from "../publishing.js?v=adm-96a1ac91";
 
 export function renderCategories() {
   if (!state.categoriesSupported) {
@@ -125,6 +125,7 @@ async function toggleCategoryHidden(id) {
     const updated = await window.catalogDb.updateCategory(id, { is_active: cat.is_active === false });
     publishCatalog();
     Object.assign(cat, updated);
+    toast({ msg: updated.is_active ? "Categoría visible" : "Categoría oculta", sub: cat.name });
     renderCategories();
   } catch (e) { toast({ tone: "err", msg: "No se pudo actualizar", sub: e.message }); }
 }
@@ -145,7 +146,7 @@ async function deleteFamily(id) {
     await window.catalogDb.deleteCategory(id);
     publishCatalog();
     state.categories = state.categories.filter((c) => c.id !== id && !childIds.includes(c.id));
-    toast({ tone: "err", msg: "Categoría eliminada", sub: cat.name });
+    toast({ msg: "Categoría eliminada", sub: cat.name });
     renderCategories();
   } catch (e) { toast({ tone: "err", msg: "No se pudo eliminar", sub: e.message }); }
 }
@@ -164,6 +165,7 @@ async function deleteType(id) {
     await window.catalogDb.deleteCategory(id);
     publishCatalog();
     state.categories = state.categories.filter((c) => c.id !== id);
+    toast({ msg: "Subcategoría eliminada", sub: cat.name });
     renderCategories();
   } catch (e) { toast({ tone: "err", msg: "No se pudo eliminar", sub: e.message }); }
 }
