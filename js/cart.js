@@ -1,12 +1,8 @@
 const CONSULTATION_KEY = "javy-consultation";
 const LEGACY_CART_KEY = "cart";
 
-/* Domicilio: cargo fijo que se suma a la cotizacion y cantidad de productos a
-   partir de la cual el envio va sin costo. Se cuenta por UNIDADES (llevar 2 de
-   un mismo producto cuenta 2), que es como lo lee el cliente. Los dos numeros
-   viven aca y en ningun otro lado: cambiar el umbral o el precio es tocar una
-   linea, y el panel, el total y el mensaje de WhatsApp se acomodan solos. */
-const DELIVERY_FEE = 4;
+// El destino solo vive en el formulario, nunca en el carrito persistido.
+let deliveryDestination = { status: "empty" };
 const FREE_DELIVERY_MIN_UNITS = 5;
 
 // Imagen por defecto de un ítem de la cotización. Absoluta a propósito: ver
@@ -470,6 +466,22 @@ function renderQuoteSummary(itemsArg) {
   const items = itemsArg || getConsultation();
   const totals = computeQuoteTotals(items);
   const { subtotal, total, deliveryFee, needsDelivery, freeDelivery, unitsToFree, hasUnpriced } = totals;
+  const needsZone = needsDelivery && deliveryFee === null;
+  const card = document.querySelector("#quoteFields .delivery-card");
+  if (card) card.hidden = !needsDelivery || needsZone;
+  if (card && !card.hidden) {
+    const { name, limit } = deliveryDestination;
+    card.querySelector("[data-zone-name]").textContent = name;
+    const restriction = card.querySelector("[data-zone-limit]");
+    restriction.hidden = !limit;
+    restriction.textContent = limit ? limit[0].toUpperCase() + limit.slice(1) : "";
+    card.classList.toggle("is-free", freeDelivery);
+    card.querySelector("[data-zone-fee]").textContent = freeDelivery ? "Gratis" : formatMoney(deliveryFee);
+    card.querySelector("[data-zone-total]").textContent = total === null ? "Por confirmar" : formatMoney(total);
+  }
+  const send = document.getElementById("consultationSend");
+  send.disabled = !items.length || needsZone;
+  send.textContent = "Enviar por WhatsApp";
 
   box.hidden = items.length === 0 || (subtotal <= 0 && !needsDelivery);
   if (box.hidden) return;
@@ -486,17 +498,18 @@ function renderQuoteSummary(itemsArg) {
   row.hidden = !needsDelivery;
   row.classList.toggle("is-free", freeDelivery);
   if (needsDelivery) {
-    value.textContent = freeDelivery ? "GRATIS" : formatMoney(deliveryFee);
+    value.textContent = freeDelivery ? "GRATIS" : money(deliveryFee);
   }
 
   const avisos = [];
   if (needsDelivery && freeDelivery) {
     avisos.push(`Delivery gratis por llevar ${FREE_DELIVERY_MIN_UNITS} productos o más. El punto de entrega lo confirmamos por WhatsApp.`);
-  } else if (needsDelivery) {
+  } else if (needsDelivery && deliveryFee !== null) {
     avisos.push(unitsToFree === 1
       ? "Agrega 1 producto más y el delivery te sale gratis."
       : `Agrega ${unitsToFree} productos más y el delivery te sale gratis.`);
-    avisos.push("El costo puede variar según qué tan lejos quede la dirección: te lo confirmamos por WhatsApp antes de despachar.");
+  } else if (needsZone) {
+    avisos.push("Elige tu sector del listado para calcular el delivery.");
   }
   if (hasUnpriced) avisos.push("Hay productos con precio por confirmar.");
 
@@ -543,6 +556,7 @@ function removeItem(indexOrId) {
 
 function clearConsultation() {
   saveConsultation([]);
+  if (getQuoteMethod() === "domicilio") renderQuoteFields("domicilio");
   updateConsultationBadge();
   renderConsultationPanel();
 }
@@ -609,9 +623,9 @@ const QUOTE_METHODS = {
     title: "Domicilio",
     fields: [
       { id: "quoteName", label: "Nombre", type: "text", placeholder: "Nombre y apellido", autocomplete: "name", required: true },
-      { id: "quotePhone", label: "Telefono", type: "tel", placeholder: "Ej: 6000-0000", autocomplete: "tel", required: true },
-      { id: "quoteDireccion", label: "Direccion / zona", type: "text", placeholder: "Ej: San Miguelito, calle principal...", autocomplete: "street-address", required: true },
-      { id: "quoteHora", label: "Hora preferida (opcional)", type: "text", placeholder: "Ej: despues de las 5 pm", required: false },
+      { id: "quotePhone", label: "Teléfono", type: "tel", placeholder: "Ej. 6000-0000", autocomplete: "tel", required: true },
+      { id: "quoteDireccion", label: "Dirección y referencias", type: "text", placeholder: "Calle, edificio, casa o apartamento", autocomplete: "street-address", required: true },
+      { id: "quoteHora", label: "Hora preferida (opcional)", type: "text", placeholder: "Ej. después de las 5 pm", required: false },
     ],
   },
 };
@@ -623,6 +637,7 @@ function getQuoteMethod() {
 function renderQuoteFields(method) {
   const container = document.getElementById("quoteFields");
   if (!container) return;
+  deliveryDestination = { status: "empty" };
   if (window.javyDropdown) window.javyDropdown.destroy(container);
 
   const config = QUOTE_METHODS[method] || QUOTE_METHODS.retiro;
@@ -648,6 +663,24 @@ function renderQuoteFields(method) {
       <input id="${field.id}" type="${field.type}" placeholder="${escapeHTML(field.placeholder || "")}"${field.autocomplete ? ` autocomplete="${field.autocomplete}"` : ""}${field.required ? " required" : ""} /></div>`;
   }).join("");
   if (window.javyDropdown) window.javyDropdown.enhanceSelects(container);
+  if (method === "domicilio") {
+    const picker = document.createElement("div");
+    picker.className = "delivery-picker";
+    picker.textContent = "Cargando zonas…";
+    document.getElementById("quoteDireccion").parentElement.before(picker);
+    const update = destination => {
+      if (!picker.isConnected) return;
+      deliveryDestination = destination;
+      showQuoteHint("");
+      renderQuoteSummary();
+    };
+    import("/delivery/picker.js").then(({ mount }) => {
+      if (picker.isConnected) mount(picker, update);
+    }).catch(() => {
+      picker.textContent = "No pudimos cargar las zonas. Vuelve a elegir Domicilio o selecciona otro método de entrega.";
+      update({ status: "pending" });
+    });
+  }
 }
 
 function getMissingQuoteFields() {
@@ -673,7 +706,7 @@ function getQuoteUnits(items) {
    calcula al vuelo desde el metodo de entrega elegido, asi cambiar de
    "Domicilio" a "Retiro en Tienda" lo saca del total sin tener que tocar la
    lista de productos guardada en localStorage. */
-function computeQuoteTotals(items, method = getQuoteMethod()) {
+function computeQuoteTotals(items, method = getQuoteMethod(), destination = deliveryDestination) {
   const lineTotals = items
     .filter((item) => Number(item.price) > 0)
     .map((item) => Number(item.price) * Number(item.quantity || 1));
@@ -682,14 +715,15 @@ function computeQuoteTotals(items, method = getQuoteMethod()) {
 
   const units = getQuoteUnits(items);
   const needsDelivery = method === "domicilio" && items.length > 0;
-  const freeDelivery = needsDelivery && units >= FREE_DELIVERY_MIN_UNITS;
-  const deliveryFee = needsDelivery && !freeDelivery ? DELIVERY_FEE : 0;
+  const covered = destination.status === "covered" && Number.isFinite(destination.price) && destination.price > 0;
+  const freeDelivery = needsDelivery && covered && units >= FREE_DELIVERY_MIN_UNITS;
+  const deliveryFee = !needsDelivery || freeDelivery ? 0 : covered ? destination.price : null;
   const unitsToFree = Math.max(0, FREE_DELIVERY_MIN_UNITS - units);
 
   return {
     lineTotals, subtotal, hasUnpriced, units,
     needsDelivery, freeDelivery, deliveryFee, unitsToFree,
-    total: subtotal + deliveryFee,
+    total: deliveryFee === null || hasUnpriced ? null : subtotal + deliveryFee,
   };
 }
 
@@ -742,7 +776,10 @@ function buildConsultationMessage() {
   } else if (method === "domicilio") {
     const direccion = getPanelFieldValue("quoteDireccion");
     const hora = getPanelFieldValue("quoteHora");
+    const { name, point, limit } = deliveryDestination;
+    if (name) dataLines.push(`Zona: ${name}${limit ? " (" + limit + ")" : ""}`);
     if (direccion) dataLines.push(`📍 Dirección: ${direccion}`);
+    if (point) dataLines.push(`Ubicación exacta: https://www.google.com/maps?q=${point.map(n => n.toFixed(6)).join(",")}`);
     if (hora) dataLines.push(`Hora: ${hora}`);
   }
 
@@ -770,30 +807,31 @@ function buildConsultationMessage() {
   if (needsDelivery) {
     lines.push(freeDelivery
       ? `Domicilio: GRATIS (${FREE_DELIVERY_MIN_UNITS} productos o más)`
-      : `Domicilio: ${deliveryFee.toFixed(2)}`);
+      : deliveryFee === null ? "Domicilio: por confirmar" : `Domicilio estimado: ${formatMoney(deliveryFee)}`);
   }
 
-  // Sin ningun producto con precio, un "Total a pagar: $4.00" solo dice el costo
-  // del envio y se lee como si el pedido entero costara eso. Mejor no ponerlo.
-  if (lineTotals.length) {
-    lines.push(`💵 *TOTAL A PAGAR: ${formatMoney(total)}*`);
+  if (total !== null && lineTotals.length) {
+    lines.push(`💵 *${needsDelivery ? "TOTAL ESTIMADO" : "TOTAL A PAGAR"}: ${formatMoney(total)}*`);
   }
 
-  if (needsDelivery && !freeDelivery || hasUnpriced) lines.push("");
-  if (needsDelivery && !freeDelivery) {
-    lines.push("— El costo del domicilio puede variar según la distancia; me lo confirman antes de despachar.");
-  }
+  if (needsDelivery || hasUnpriced) lines.push("");
+  if (needsDelivery) lines.push("— Por favor, confirmen la cobertura y el costo de entrega antes de despachar.");
   if (hasUnpriced) lines.push("— Hay productos con precio por confirmar.");
 
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function openWhatsApp() {
-  if (!getConsultation().length) {
+  const items = getConsultation();
+  if (!items.length) {
     showQuoteHint("Agrega al menos un producto a la cotizacion.");
     return;
   }
 
+  if (computeQuoteTotals(items).deliveryFee === null) {
+    showQuoteHint("Elige un sector del listado para continuar.");
+    return;
+  }
   const missing = getMissingQuoteFields();
   if (missing.length) {
     showQuoteHint(`Completa: ${missing.join(", ")}.`);
@@ -1023,7 +1061,7 @@ function createConsultationPanel() {
   panel.innerHTML = `
     <div class="consultation-panel__header">
       <div>
-        <h2>Mi cotizacion</h2>
+      <h2>Mi cotización</h2>
       </div>
       <button class="consultation-panel__close" type="button" aria-label="Cerrar cotizacion">
         <span class="btn-icon" data-javy-icon="x" aria-hidden="true"></span>
@@ -1042,10 +1080,10 @@ function createConsultationPanel() {
       </section>
 
       <section class="consultation-panel__checkout" aria-label="Datos de envio">
-        <h3 class="consultation-section__title">Datos de envio</h3>
+        <h3 class="consultation-section__title">Datos de envío</h3>
         <div class="consultation-form">
           <div class="consultation-field">
-            <label for="quoteMethod">Metodo de entrega</label>
+            <label for="quoteMethod">Método de entrega</label>
             <select id="quoteMethod">
               <option value="retiro">Retiro en Tienda</option>
               <option value="ferguson">Transporte Ferguson</option>

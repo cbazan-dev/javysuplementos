@@ -49,7 +49,7 @@ async function build() {
       }
     }
   }
-  const folders = new Set(["css", "js", "img", "assets", "catalogo", "producto", "categoria", "Editables"]);
+  const folders = new Set(["css", "js", "img", "assets", "delivery", "catalogo", "producto", "categoria", "Editables"]);
   const files = new Set(["CNAME", "robots.txt", "site.webmanifest", ".nojekyll"]);
   for (const entry of await readdir(ROOT, { withFileTypes: true })) {
     if ((entry.isDirectory() && folders.has(entry.name)) || (entry.isFile() && (entry.name.endsWith(".html") || files.has(entry.name)))) {

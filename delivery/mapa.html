@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org">
+  <title>Punto de entrega</title>
+  <link rel="stylesheet" href="/js/vendor/leaflet/leaflet.css">
+  <style>
+    body { margin:0; display:flex; flex-direction:column; height:100dvh; font:13px system-ui; color:#edf6ff; background:#101c2b }
+    #map { flex:1; background:#293d53 }
+    #map::after { content:""; position:absolute; z-index:450; pointer-events:none; left:50%; top:50%; transform:translate(-50%,-50%); border:3px solid #fff; background:#0356c5; width:10px; height:10px; border-radius:50%; box-shadow:0 1px 5px #102741 }
+    footer { padding:9px; display:flex; align-items:center; justify-content:space-between; gap:6px }
+    button { background:#94dafa; color:#052333; border:0; font:inherit; font-weight:650; border-radius:7px; padding:10px; flex-shrink:0; cursor:pointer }
+  </style>
+  <script src="/js/vendor/leaflet/leaflet.js" defer></script>
+  <script src="mapa.js" type="module"></script>
+</head>
+<body>
+  <div id="map" aria-label="Mapa del punto de entrega"></div>
+  <footer><span id="hint">Alinea el punto con tu dirección.</span><button type="button">Confirmar punto</button></footer>
+</body>
+</html>
