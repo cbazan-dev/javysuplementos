@@ -466,7 +466,7 @@ function renderQuoteSummary(itemsArg) {
   const items = itemsArg || getConsultation();
   const totals = computeQuoteTotals(items);
   const { subtotal, total, deliveryFee, needsDelivery, freeDelivery, unitsToFree, hasUnpriced } = totals;
-  const needsZone = needsDelivery && deliveryFee === null;
+  const needsZone = needsDelivery && !hasDeliverySector();
   const card = document.querySelector("#quoteFields .delivery-card");
   if (card) card.hidden = !needsDelivery || needsZone;
   if (card && !card.hidden) {
@@ -476,7 +476,7 @@ function renderQuoteSummary(itemsArg) {
     restriction.hidden = !limit;
     restriction.textContent = limit ? limit[0].toUpperCase() + limit.slice(1) : "";
     card.classList.toggle("is-free", freeDelivery);
-    card.querySelector("[data-zone-fee]").textContent = freeDelivery ? "Gratis" : formatMoney(deliveryFee);
+    card.querySelector("[data-zone-fee]").textContent = freeDelivery ? "Gratis" : deliveryFee === null ? "Pendiente" : formatMoney(deliveryFee);
     card.querySelector("[data-zone-total]").textContent = total === null ? "Por confirmar" : formatMoney(total);
   }
   const send = document.getElementById("consultationSend");
@@ -498,7 +498,7 @@ function renderQuoteSummary(itemsArg) {
   row.hidden = !needsDelivery;
   row.classList.toggle("is-free", freeDelivery);
   if (needsDelivery) {
-    value.textContent = freeDelivery ? "GRATIS" : money(deliveryFee);
+    value.textContent = freeDelivery ? "GRATIS" : deliveryFee === null ? "Pendiente" : money(deliveryFee);
   }
 
   const avisos = [];
@@ -508,6 +508,8 @@ function renderQuoteSummary(itemsArg) {
     avisos.push(unitsToFree === 1
       ? "Agrega 1 producto más y el delivery te sale gratis."
       : `Agrega ${unitsToFree} productos más y el delivery te sale gratis.`);
+  } else if (needsDelivery && deliveryDestination.status === "custom") {
+    avisos.push(needsZone ? "Escribe tu sector para consultar el delivery." : "El costo del delivery y la cobertura se confirmarán por WhatsApp.");
   } else if (needsZone) {
     avisos.push("Elige tu sector del listado para calcular el delivery.");
   }
@@ -706,6 +708,11 @@ function getQuoteUnits(items) {
    calcula al vuelo desde el metodo de entrega elegido, asi cambiar de
    "Domicilio" a "Retiro en Tienda" lo saca del total sin tener que tocar la
    lista de productos guardada en localStorage. */
+function hasDeliverySector(destination = deliveryDestination) {
+  return (destination.status === "covered" && Number.isFinite(destination.price) && destination.price > 0)
+    || (destination.status === "custom" && typeof destination.name === "string" && destination.name.trim().length > 0);
+}
+
 function computeQuoteTotals(items, method = getQuoteMethod(), destination = deliveryDestination) {
   const lineTotals = items
     .filter((item) => Number(item.price) > 0)
@@ -776,10 +783,9 @@ function buildConsultationMessage() {
   } else if (method === "domicilio") {
     const direccion = getPanelFieldValue("quoteDireccion");
     const hora = getPanelFieldValue("quoteHora");
-    const { name, point, limit } = deliveryDestination;
+    const { name, limit } = deliveryDestination;
     if (name) dataLines.push(`Zona: ${name}${limit ? " (" + limit + ")" : ""}`);
     if (direccion) dataLines.push(`📍 Dirección: ${direccion}`);
-    if (point) dataLines.push(`Ubicación exacta: https://www.google.com/maps?q=${point.map(n => n.toFixed(6)).join(",")}`);
     if (hora) dataLines.push(`Hora: ${hora}`);
   }
 
@@ -807,7 +813,7 @@ function buildConsultationMessage() {
   if (needsDelivery) {
     lines.push(freeDelivery
       ? `Domicilio: GRATIS (${FREE_DELIVERY_MIN_UNITS} productos o más)`
-      : deliveryFee === null ? "Domicilio: por confirmar" : `Domicilio estimado: ${formatMoney(deliveryFee)}`);
+      : deliveryFee === null ? "Domicilio: pendiente de confirmar" : `Domicilio estimado: ${formatMoney(deliveryFee)}`);
   }
 
   if (total !== null && lineTotals.length) {
@@ -828,8 +834,8 @@ function openWhatsApp() {
     return;
   }
 
-  if (computeQuoteTotals(items).deliveryFee === null) {
-    showQuoteHint("Elige un sector del listado para continuar.");
+  if (getQuoteMethod() === "domicilio" && !hasDeliverySector()) {
+    showQuoteHint(deliveryDestination.status === "custom" ? "Escribe tu sector para continuar." : "Elige un sector del listado para continuar.");
     return;
   }
   const missing = getMissingQuoteFields();

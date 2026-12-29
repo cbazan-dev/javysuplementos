@@ -179,8 +179,7 @@ test("el paquete completo se construye fuera de las fuentes con datos ficticios"
     "--previous", previous, "--output", output], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(await readFile(join(output, "index.html"), "utf8"), /Javy/);
-  for (const asset of ["delivery/picker.js", "delivery/zones.js", "delivery/zonas.json", "delivery/calles.json",
-    "delivery/mapa.html", "delivery/mapa.js", "js/vendor/leaflet/leaflet.js", "js/vendor/leaflet/leaflet.css"]) {
+  for (const asset of ["delivery/picker.js", "delivery/zones.js"]) {
     assert.ok((await readFile(join(output, asset))).length, asset);
   }
   assert.match(await readFile(join(output, "js/product-page.js"), "utf8"), /initProductPage/);
