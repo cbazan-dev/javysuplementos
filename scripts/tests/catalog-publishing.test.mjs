@@ -5,10 +5,13 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+import { publishPhotos, versionReels } from "../lib/catalog-media.mjs";
 import { emptyManifest, validateManifest } from "../lib/catalog-manifest.mjs";
 import { createCatalogHandler } from "../../supabase/functions/publicar-catalogo/handler.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const bucket = "https://fodwjfiyfmscklqsqrip.supabase.co/storage/v1/object/public/product-images/";
 const fixture = () => ({
   products: [1, 2, 3].map(n => ({ id: `00000000-0000-4000-8000-00000000000${n}`, name: `Creatina ${n}`,
     brand: "Marca", price: 20, is_active: true, category_id: "family" })),
@@ -186,4 +189,57 @@ test("el paquete completo se construye fuera de las fuentes con datos ficticios"
   const manifest = validateManifest(JSON.parse(await readFile(join(output, "catalogo-manifest.json"), "utf8")));
   assert.equal(Object.keys(manifest.products).length, 3);
   await assert.rejects(readFile(join(output, "supabase/schema.sql")), /ENOENT/);
+});
+
+test("la publicación reutiliza copias verificadas y se detiene si falla una foto nueva", async t => {
+  const dir = await sandbox(t);
+  const original = bucket + "primera.webp";
+  const photo = await readFile(join(ROOT, "assets/reels/liv-52.webp"));
+  const products = [{ image_url: original }, { imagen_url: original }];
+  const requests = [];
+  const request = async url => {
+    requests.push(url);
+    return new Response(photo);
+  };
+  const first = await publishPhotos(products, dir, {}, request);
+  assert.deepEqual(requests, [original]);
+  assert.deepEqual(await readFile(join(dir, first[original])), photo);
+  requests.length = 0;
+  const second = await publishPhotos(products, dir, first, request);
+  assert.deepEqual(second, first);
+  assert.deepEqual(requests, ["https://javysuplementos.com" + first[original]]);
+  await assert.rejects(publishPhotos([{ image_url: bucket + "nueva.webp" }], dir, first,
+    async () => new Response(null, { status: 402 })), /HTTP 402/);
+  await assert.rejects(publishPhotos(products, dir, first,
+    async () => new Response(photo.subarray(0, 60))), /incompleta/);
+});
+
+test("la tienda muestra la foto nueva al guardar y la copia exacta después de publicar", async () => {
+  const original = bucket + "primera.webp";
+  const replacement = bucket + "nueva.webp";
+  const oldCopy = "/img/catalogo/anterior.webp";
+  const newCopy = "/img/catalogo/nueva.webp";
+  const row = { ...fixture().products[0], image_url: original };
+  const catalog = { products: [row], photos: { [original]: oldCopy }, categories: [] };
+  const context = vm.createContext({ window: { JAVY_PUBLISHED_CATALOG: catalog } });
+  vm.runInContext(await readFile(join(ROOT, "js/db.js"), "utf8"), context);
+  const db = context.window.catalogDb;
+  assert.equal((await db.getProductsWithFlavors())[0].image, oldCopy);
+  const query = { select: () => query, eq: () => query, order: async () => ({ data: [row] }) };
+  context.supabaseClient = { from: () => query };
+  const current = async () => (await db.getProductsWithFlavors({ cache: false }))[0];
+  row.image_url = replacement;
+  assert.equal((await current()).image, replacement);
+  assert.equal(db.getCachedImage(row.id, original), replacement);
+  catalog.photos[replacement] = newCopy;
+  assert.equal((await current()).image, newCopy);
+  assert.equal((await current()).stored_image_url, replacement);
+  assert.equal(db.normalizeProductFromDb(row).image, replacement);
+});
+
+test("los videos y las portadas se versionan sin precargar el MP4", async () => {
+  const html = await versionReels(await readFile(join(ROOT, "index.html"), "utf8"), ROOT);
+  assert.equal(html.match(/data-src="\/assets\/reels\/.*?\.mp4\?v=/g)?.length, 4);
+  assert.equal(html.match(/poster="\/assets\/reels\/.*?\.webp\?v=/g)?.length, 4);
+  assert.doesNotMatch(html, /<video[^>]*\ssrc=/);
 });

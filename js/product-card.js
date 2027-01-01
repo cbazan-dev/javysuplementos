@@ -237,6 +237,19 @@
 
     const before = card.innerHTML;
 
+    const image = card.querySelector(".product-card__img");
+    const src = imageSrc(product.image || product.imagen);
+    if (image && image.getAttribute("src") !== src) {
+      image.onerror = () => {
+        image.onerror = null;
+        image.src = "/img/products/product-placeholder.svg";
+        card.classList.add("product-card--image-pending");
+      };
+      image.src = src;
+      card.classList.toggle("product-card--image-pending", Boolean(product.imagenPendiente));
+    }
+    card.dataset.image = src;
+
     setText(card.querySelector(".product-card__price"), formatPrice(product.price));
     syncOffer(card, product);
 

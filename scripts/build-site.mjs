@@ -59,7 +59,7 @@ async function build() {
       });
     }
   }
-  const args = [join(ROOT, "scripts/generate-pages.mjs"), "--output", stage];
+  const args = [join(ROOT, "scripts/generate-pages.mjs"), "--output", stage, "--publish-media"];
   if (previous) {
     const savedPrevious = join(dirname(stage), `${stage.split(sep).pop()}.previous.json`);
     await writeFile(savedPrevious, JSON.stringify(previous));

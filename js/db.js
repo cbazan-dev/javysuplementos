@@ -354,6 +354,24 @@ function getLocalProducts() {
   return [];
 }
 
+// El panel conserva el original. La tienda solo sustituye una URL exacta:
+// una foto recién guardada se sirve desde Supabase hasta su publicación.
+function publicProduct(row) {
+  const product = normalizeProductFromDb(row);
+  const copy = window.JAVY_PUBLISHED_CATALOG?.photos?.[product.stored_image_url];
+  if (copy) {
+    product.image = copy;
+    product.image_url = copy;
+    product.imagen = copy;
+  }
+  return product;
+}
+
+function getPublishedProducts() {
+  const published = window.JAVY_PUBLISHED_CATALOG;
+  return published ? published.products.map(publicProduct) : getLocalProducts();
+}
+
 function mapProductToDb(productData = {}) {
   const name = productData.name?.trim();
   const brand = productData.brand?.trim() || null;
@@ -571,7 +589,8 @@ async function getProductsWithFlavors(options = {}) {
       if (error) throw error;
 
       if (data?.length) {
-        const normalizedProducts = data.map(normalizeProductFromDb);
+        const normalize = options.audit || options.includeInactive ? normalizeProductFromDb : publicProduct;
+        const normalizedProducts = data.map(normalize);
         const usableProducts = normalizedProducts.filter(isUsableRemoteProduct);
 
         if (usableProducts.length || !allowFallback) {
@@ -596,7 +615,7 @@ async function getProductsWithFlavors(options = {}) {
 
   if (!allowFallback) return [];
 
-  productsCache = getLocalProducts();
+  productsCache = getPublishedProducts();
   productsCacheSource = "local";
   return productsCache;
 }
@@ -623,7 +642,7 @@ async function getCategories() {
     }
   }
 
-  return DEFAULT_CATEGORIES;
+  return window.JAVY_PUBLISHED_CATALOG?.categories ?? DEFAULT_CATEGORIES;
 }
 
 // Todas las categorías (incluidas inactivas) para la gestión del admin.
@@ -896,6 +915,10 @@ async function updateAdminProfile(id, { role, displayName } = {}) {
 
 async function getHomeProducts() {
   const products = await getProductsWithFlavors();
+  return selectHomeProducts(products);
+}
+
+function selectHomeProducts(products) {
   const homeProducts = products
     .filter((product) => product.show_on_home)
     .sort((a, b) => {
@@ -1450,6 +1473,14 @@ function getProductsCacheSource() {
   return productsCacheSource;
 }
 
+function getCachedImage(id, fallback) {
+  const product = productsCache?.find(p => p.id === id || p.legacy_id === id);
+  if (product) return product.image;
+  const published = window.JAVY_PUBLISHED_CATALOG;
+  if (published && productsCache) return DB_PLACEHOLDER_IMAGE;
+  return published?.photos?.[fallback] || fallback;
+}
+
 window.catalogDb = {
   getProductsWithFlavors,
   getProductById,
@@ -1468,6 +1499,9 @@ window.catalogDb = {
   deleteAdminUser,
   setAdminUserPassword,
   getHomeProducts,
+  selectHomeProducts,
+  getPublishedProducts,
+  getCachedImage,
   updateHomeProducts,
   uploadProductImage,
   removeProductImage,

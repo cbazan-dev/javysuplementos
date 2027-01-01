@@ -105,7 +105,7 @@
       ]
     }
     </script>
-    <link rel="stylesheet" href="css/styles.css?v=hero-integrado-2">
+    <link rel="stylesheet" href="css/styles.css?v=reels-1">
     <link rel="stylesheet" href="css/components/nav.css?v=cat-cta-1">
     <link rel="stylesheet" href="css/components/auth.css?v=session-state">
     <link rel="stylesheet" href="css/tokens.css?v=anim-1">
@@ -130,12 +130,12 @@
     <script src="js/product-data.js" defer></script>
     <script src="js/card-category.js?v=cat-arrow-1" defer></script>
     <script src="js/product-urls.js?v=seo-urls" defer></script>
-    <script src="js/db.js?v=precios-1" defer></script>
+    <script src="js/db.js?v=fotos-1" defer></script>
     <script src="js/auth.js?v=session-state" defer></script>
     <script src="js/icons.js?v=sidebar-toggle-1" defer></script>
     <script src="js/dropdown.js?v=resize-fix-1" defer></script>
-    <script src="js/cart.js?v=tuteo-1" defer></script>
-    <script src="js/script.js?v=brand-logos-1" defer></script>
+    <script src="js/cart.js?v=fotos-1" defer></script>
+    <script src="js/script.js?v=reels-1" defer></script>
     <script src="js/include-nav.js?v=sin-testimonios-cat-icon-row-1" defer></script>
     <script src="js/reveal.js?v=reveal-1" defer></script>
     <script src="js/hero-visits.js?v=1" defer></script>
@@ -251,16 +251,24 @@
         </div>
       <div class="instagram-videos__grid reveal reveal--stagger" aria-label="Videos de productos">
         <article class="reel-card">
-          <video class="reel-card__preview" src="https://fodwjfiyfmscklqsqrip.supabase.co/storage/v1/object/public/product-videos/creatina-olympus.mp4" controls playsinline preload="metadata" aria-label="Video de Creatina Olympus"></video>
+          <video class="reel-card__preview" data-src="/assets/reels/creatina-olympus.mp4"
+            poster="/assets/reels/creatina-olympus.webp" playsinline preload="none" aria-label="Video de Creatina Olympus"></video>
+          <button type="button" class="reel-card__play" aria-label="Reproducir video de Creatina Olympus"></button>
         </article>
         <article class="reel-card">
-          <video class="reel-card__preview" src="https://fodwjfiyfmscklqsqrip.supabase.co/storage/v1/object/public/product-videos/liv-52.mp4" controls playsinline preload="metadata" aria-label="Video de Liv 52"></video>
+          <video class="reel-card__preview" data-src="/assets/reels/liv-52.mp4"
+            poster="/assets/reels/liv-52.webp" playsinline preload="none" aria-label="Video de Liv 52"></video>
+          <button type="button" class="reel-card__play" aria-label="Reproducir video de Liv 52"></button>
         </article>
         <article class="reel-card">
-          <video class="reel-card__preview" src="https://fodwjfiyfmscklqsqrip.supabase.co/storage/v1/object/public/product-videos/creatina-mitos-mujeres.mp4" controls playsinline preload="metadata" aria-label="Video: ¿la creatina es solo para hombres?"></video>
+          <video class="reel-card__preview" data-src="/assets/reels/creatina-mitos-mujeres.mp4"
+            poster="/assets/reels/creatina-mitos-mujeres.webp" playsinline preload="none" aria-label="Video: ¿la creatina es solo para hombres?"></video>
+          <button type="button" class="reel-card__play" aria-label="Reproducir video: ¿la creatina es solo para hombres?"></button>
         </article>
         <article class="reel-card">
-          <video class="reel-card__preview" src="https://fodwjfiyfmscklqsqrip.supabase.co/storage/v1/object/public/product-videos/promo-2x21.mp4" controls playsinline preload="metadata" aria-label="Video promocional 2x21 de creatina"></video>
+          <video class="reel-card__preview" data-src="/assets/reels/promo-2x21.mp4"
+            poster="/assets/reels/promo-2x21.webp" playsinline preload="none" aria-label="Video promocional 2x21 de creatina"></video>
+          <button type="button" class="reel-card__play" aria-label="Reproducir video promocional 2x21 de creatina"></button>
         </article>
       </div>
     </section>

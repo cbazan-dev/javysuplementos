@@ -410,6 +410,7 @@ function renderConsultationPanel() {
     const unit = Number(item.price);
     const qty = Number(item.quantity || 1);
     const presentation = getDisplayPresentation(item).trim();
+    const image = window.catalogDb?.getCachedImage?.(item.product_id, item.image) || item.image;
     const priceLine = unit > 0
       ? (qty > 1
           ? `${formatMoney(unit)} c/u · <strong>${formatMoney(unit * qty)}</strong>`
@@ -419,7 +420,7 @@ function renderConsultationPanel() {
     const row = document.createElement("li");
     row.className = "consultation-item";
     row.innerHTML = `
-      <img src="${escapeHTML(quoteImageSrc(item.image))}" alt="${escapeHTML(item.name)}" class="consultation-item__img" />
+      <img src="${escapeHTML(quoteImageSrc(image))}" alt="${escapeHTML(item.name)}" class="consultation-item__img" />
       <div class="consultation-item__info">
         <strong class="consultation-item__name">${escapeHTML(item.name)}</strong>
         <span class="consultation-item__meta">${escapeHTML(item.brand || "Producto")} · ${escapeHTML(item.category || "Categoria por confirmar")}</span>
@@ -910,6 +911,18 @@ function openPanel() {
 
   panel.dataset.step = "products";
   renderConsultationPanel();
+  // En páginas sin catálogo, una cotización antigua puede apuntar a una foto
+  // que ya se reemplazó. Actualizar solo la imagen, sin tocar cantidades ni precios.
+  if (getConsultation().length && window.catalogDb?.getProductsWithFlavors) {
+    window.catalogDb.getProductsWithFlavors().then(() => {
+      if (!panel.classList.contains("is-open")) return;
+      const items = getConsultation();
+      panel.querySelectorAll(".consultation-item__img").forEach((image, index) => {
+        const item = items[index];
+        if (item) image.src = quoteImageSrc(window.catalogDb.getCachedImage(item.product_id, item.image));
+      });
+    }).catch(error => console.warn("No se pudo actualizar la foto de la cotización:", error.message));
+  }
   overlay.hidden = false;
   panel.setAttribute("aria-hidden", "false");
   panel.classList.add("is-open");
