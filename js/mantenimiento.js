@@ -26,7 +26,7 @@
   "use strict";
 
   /* ↓↓↓ EL INTERRUPTOR ↓↓↓ */
-  var MODO = "abierto";
+  var MODO = "cerrado";
   /* ↑↑↑ "abierto" | "cerrado" ↑↑↑ */
 
   var PRODUCCION = ["javysuplementos.com", "www.javysuplementos.com"];
