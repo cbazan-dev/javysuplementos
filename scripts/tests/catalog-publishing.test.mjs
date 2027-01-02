@@ -188,6 +188,17 @@ test("el paquete completo se construye fuera de las fuentes con datos ficticios"
   assert.match(await readFile(join(output, "js/product-page.js"), "utf8"), /initProductPage/);
   const manifest = validateManifest(JSON.parse(await readFile(join(output, "catalogo-manifest.json"), "utf8")));
   assert.equal(Object.keys(manifest.products).length, 3);
+  const pages = ["index.html", "catalogo/index.html", "contacto.html", "product-page.html", "testimonios.html"];
+  for (const [folder, items] of [["producto", manifest.products], ["categoria", manifest.categories]]) {
+    for (const { slug } of Object.values(items)) pages.push(`${folder}/${slug}/index.html`);
+  }
+  const version = /<script src="\/js\/mantenimiento\.js\?v=([^"]+)"><\/script>/;
+  const homeVersion = (await readFile(join(output, "index.html"), "utf8")).match(version)?.[1];
+  assert.ok(homeVersion);
+  for (const page of pages) {
+    const html = await readFile(join(output, page), "utf8");
+    assert.equal(html.match(version)?.[1], homeVersion, page);
+  }
   await assert.rejects(readFile(join(output, "supabase/schema.sql")), /ENOENT/);
 });
 
