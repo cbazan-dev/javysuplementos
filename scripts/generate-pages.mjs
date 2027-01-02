@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { buildSlug, productPath, categoryPath, categoryFilterSlug, slugTokens } from "./lib/product-slug.mjs";
 import { assignRoutes, contentHash, MANIFEST_FILE, readPreviousManifest } from "./lib/catalog-manifest.mjs";
+import { publishPhotos, versionReels } from "./lib/catalog-media.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://javysuplementos.com";
@@ -37,6 +38,7 @@ const SITE = "https://javysuplementos.com";
 // aparecía suelto en breadcrumbs, chips de tipo, sitemap y fallbacks.
 const CATALOG_PATH = "/catalogo/";
 const DRY_RUN = process.argv.includes("--dry-run");
+const PUBLISH_MEDIA = process.argv.includes("--publish-media") && !DRY_RUN;
 const INPUT_INDEX = process.argv.indexOf("--input");
 const INPUT_FILE = INPUT_INDEX > -1 ? process.argv[INPUT_INDEX + 1] : null;
 function option(name) {
@@ -229,7 +231,7 @@ async function loadData() {
   }
   const cfg = await readSupabaseConfig();
   const [products, categories] = await Promise.all([
-    sb("products?select=*&order=name.asc,id.asc", cfg),
+    sb("products?select=*,product_flavors(id,name,presentation,price,available,is_available)&order=name.asc,id.asc", cfg),
     sb("categories?select=*&order=sort_order.asc,id.asc", cfg),
   ]);
   return { products, categories };
@@ -260,7 +262,7 @@ function renderHead({ title, description, canonical, image, ogType, jsonLd, extr
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://fodwjfiyfmscklqsqrip.supabase.co; connect-src 'self' https://cdn.jsdelivr.net https://fodwjfiyfmscklqsqrip.supabase.co wss://fodwjfiyfmscklqsqrip.supabase.co https://cloudflareinsights.com" />
 
     <!-- Modo mantenimiento: bloquea el sitio público mientras esté activo (ver js/mantenimiento.js). -->
-    <script src="/js/mantenimiento.js?v=abierto-1"></script>
+    <script src="/js/mantenimiento.js?v=abierto-2"></script>
     <title>${escapeHTML(title)}</title>
 
     <!-- SEO -->
@@ -307,11 +309,11 @@ const COMMON_SCRIPTS = [
   "/js/whatsapp-config.js?v=num-2026-08",
   "/js/product-data.js",
   "/js/product-urls.js?v=seo-urls",
-  "/js/db.js?v=precios-1",
+  "/js/db.js?v=fotos-1",
   "/js/auth.js?v=session-state",
   "/js/icons.js?v=sidebar-toggle-1",
   "/js/dropdown.js?v=resize-fix-1",
-  "/js/cart.js?v=tuteo-1",
+  "/js/cart.js?v=fotos-1",
 ];
 let productUrlsVersion = "seo-urls";
 
@@ -732,7 +734,7 @@ ${renderScripts([
   // Orden importante: categoria.js consume javyCardCategory y javyProductCard.
   // Con `defer` los scripts se ejecutan en el orden en que se declaran.
   "/js/card-category.js?v=cat-hidratada-1",
-  "/js/product-card.js?v=cat-hidratada-1",
+  "/js/product-card.js?v=fotos-1",
   "/js/categoria.js?v=cat-hidratada-1",
 ])}
   </head>
@@ -770,7 +772,31 @@ ${cards}
 
 /* --------------------------------- salida -------------------------------- */
 
-function renderProductUrlsModule(slugMap, legacyMap, categorySlugs) {
+// Solo los datos públicos que usa la tienda. El respaldo viaja con las
+// rutas del mismo despliegue y nunca incluye auditoría ni precios internos.
+function publicCatalog(products, categories, photos) {
+  const fields = [
+    "id", "legacy_id", "slug", "name", "nombre", "brand", "category", "category_id",
+    "price", "precio_centavos", "old_price", "presentation", "description", "description_short",
+    "description_long", "subtitulo", "beneficios", "descripcion", "uso", "is_active", "is_available",
+    "available", "featured", "is_featured", "show_on_home", "home_order", "label", "flavor_mode",
+    "goals", "tags", "created_at",
+  ];
+  const pick = (row, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]));
+  return {
+    photos,
+    products: products.map(row => ({
+      ...pick(row, fields),
+      image_url: row.image_url || row.imagen_url,
+      product_flavors: (row.product_flavors || []).map(flavor =>
+        pick(flavor, ["id", "name", "presentation", "price", "available", "is_available"])),
+    })),
+    categories: categories.filter(row => row.is_active !== false)
+      .map(row => pick(row, ["id", "name", "slug", "parent_id", "sort_order"])),
+  };
+}
+
+function renderProductUrlsModule(slugMap, legacyMap, categorySlugs, catalog) {
   const entries = {};
   for (const [id, slug] of slugMap) entries[id] = slug;
   for (const [legacy, slug] of legacyMap) entries[legacy] = slug;
@@ -781,6 +807,7 @@ function renderProductUrlsModule(slugMap, legacyMap, categorySlugs) {
    product-page.html?id=<uuid>. */
 window.JAVY_PRODUCT_SLUGS = ${JSON.stringify(entries, null, 2)};
 window.JAVY_CATEGORY_SLUGS = ${JSON.stringify(Object.fromEntries(categorySlugs), null, 2)};
+window.JAVY_PUBLISHED_CATALOG = ${jsonForScript(catalog)};
 
 window.javyProductUrl = {
   // Devuelve la URL limpia del producto, o la vieja con ?id= si todavía no
@@ -832,11 +859,17 @@ async function main() {
   }
   const products = allProducts.filter((p) => p.is_active !== false)
     .sort((a, b) => String(a.name).localeCompare(String(b.name), "es") || String(a.id).localeCompare(String(b.id)));
+  const photos = PUBLISH_MEDIA ? await publishPhotos(products, OUTPUT, previous.photos) : {};
+  const catalog = publicCatalog(products, allCategories, photos);
+  for (const product of products) {
+    const original = product.image_url || product.imagen_url;
+    if (photos[original]) product.image_url = photos[original];
+  }
   const slugMap = assignRoutes(products, previous.products, buildSlug);
   const generated = new Map();
   const manifest = {
     version: 1, site: SITE, code_revision: process.env.CATALOG_CODE_REVISION || "local",
-    products: {}, categories: {}, files: {},
+    products: {}, categories: {}, files: {}, photos,
   };
   const today = new Date().toISOString().slice(0, 10);
   function record(path, html, write = true) {
@@ -915,7 +948,7 @@ async function main() {
 
   console.log(`Productos activos: ${products.length}`);
   console.log(`Categorías con productos: ${categoryPages.length}`);
-  const productUrlsModule = renderProductUrlsModule(slugMap, legacyMap, categorySlugs);
+  const productUrlsModule = renderProductUrlsModule(slugMap, legacyMap, categorySlugs, catalog);
   productUrlsVersion = contentHash(productUrlsModule).slice(0, 12);
 
   if (DRY_RUN) {
@@ -1012,7 +1045,12 @@ async function main() {
   ];
   for (const path of ["/", CATALOG_PATH, "/contacto.html"]) {
     const file = path.endsWith("/") ? `${path.slice(1)}index.html` : path.slice(1);
-    record(path, await readFile(join(ROOT, file), "utf8"), false);
+    let html = await readFile(join(ROOT, file), "utf8");
+    if (PUBLISH_MEDIA && path === "/") {
+      html = await versionReels(html, OUTPUT);
+      await writeFile(join(OUTPUT, file), html);
+    }
+    record(path, html, false);
   }
   generated.set("sitemap.xml", renderSitemap(urls, manifest.files));
   manifest.content_hash = contentHash(JSON.stringify({ ...manifest, urls: contentHash(generated.get("js/product-urls.js")) }));

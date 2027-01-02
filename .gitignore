@@ -20,6 +20,6 @@ outputs/
 # Dependencias
 node_modules/
 
-# Videos de producto (se alojan en Supabase Storage, no en git)
+# Originales y versiones de trabajo. Solo se publican los reels finales.
 assets/videos/
 assets/videos-web/

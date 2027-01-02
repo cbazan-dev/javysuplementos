@@ -2,6 +2,26 @@ const lista = document.getElementById("top-products__list");
 const heroProductsBtn = document.querySelector(".hero__button--pri");
 const heroAdvisorBtn = document.querySelector(".hero__button--sec");
 
+for (const button of document.querySelectorAll(".reel-card__play")) {
+  const video = button.previousElementSibling;
+  video.addEventListener("error", () => {
+    video.removeAttribute("src");
+    video.load();
+    video.controls = false;
+    button.hidden = false;
+    button.focus({ preventScroll: true });
+  });
+  button.addEventListener("click", () => {
+    // Sin src hasta el clic, incluso en navegadores que ignoran preload.
+    video.src = video.dataset.src;
+    video.controls = true;
+    button.hidden = true;
+    video.focus({ preventScroll: true });
+    // Si el navegador bloquea la reproducción, quedan los controles nativos.
+    video.play().catch(() => {});
+  });
+}
+
 // Devuelve el símbolo incluido: si se deja fuera, en la plantilla, un producto
 // sin precio renderiza el literal "$Consultar".
 function formatPrice(price) {
@@ -287,7 +307,7 @@ if (heroAdvisorBtn) {
 
 async function initHomeProducts() {
   if (!lista) return;
-  const fallbackProducts = getHomeFallbackProducts();
+  const fallbackProducts = window.catalogDb.selectHomeProducts(window.catalogDb.getPublishedProducts());
   if (fallbackProducts.length) renderFeaturedProducts(fallbackProducts);
 
   try {
@@ -393,38 +413,9 @@ function categorySkeletons(n = 8) {
     `<span class="home-cat home-cat--skeleton skeleton-box" aria-hidden="true"></span>`).join("");
 }
 
-function getLocalFallbackProducts() {
-  if (typeof PRODUCT_LIST === "undefined") return [];
-  return PRODUCT_LIST
-    .map((product) => ({
-      ...product,
-      name: product.nombre,
-      brand: product.marca,
-      category: product.categoria,
-      price: product.precio,
-      presentation: product.presentacion,
-      image: product.imagen || "img/products/product-placeholder.svg",
-      available: product.disponible !== false,
-      featured: product.destacado === true,
-      show_on_home: product.destacado === true,
-      goals: product.objetivos || [],
-      flavors: (product.sabores || []).map((flavor, index) => ({
-        id: `home-local-${product.id}-${index}-${slugify(flavor)}`,
-        name: flavor,
-        available: true,
-      })),
-    }));
-}
-
-function getHomeFallbackProducts() {
-  return getLocalFallbackProducts()
-    .filter((product) => product.featured)
-    .slice(0, 8);
-}
-
 async function initHomeCategories() {
   if (!homeCatsGrid) return;
-  const fallbackProducts = getLocalFallbackProducts();
+  const fallbackProducts = window.catalogDb.getPublishedProducts();
   if (fallbackProducts.length) {
     renderHomeCategoriesFlat(fallbackProducts);
     renderHomeGoals(fallbackProducts);

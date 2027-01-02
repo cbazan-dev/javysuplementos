@@ -314,6 +314,89 @@
   gap: 7px;
 }
 
+.delivery-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+.delivery-picker > label[for="quoteZone"] {
+  font-size: .94rem;
+  font-weight: 600;
+}
+
+.delivery-custom-sector[hidden] { display: none; }
+.delivery-zone-menu .jdd__opt[data-value=""] { display: none; }
+
+.delivery-status {
+  font-size: .83rem;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.delivery-status:has(.delivery-card[hidden]),
+.delivery-card[hidden] { display: none; }
+.delivery-card {
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.delivery-card__route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.delivery-card__pin {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand-tint);
+  color: var(--accent);
+}
+
+.delivery-card__pin svg { width: 21px; height: 21px; }
+.delivery-card__zone,
+.delivery-card__fee {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.delivery-card__zone strong,
+.delivery-card__fee strong {
+  color: var(--text);
+  font-size: .94rem;
+}
+
+.delivery-card__fee { text-align: right; }
+.delivery-card.is-free [data-zone-fee] { color: var(--success); }
+
+.delivery-card__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 42%, transparent);
+  font-size: .93rem;
+  font-weight: 600;
+}
+
+.delivery-card__total strong {
+  color: var(--accent);
+  text-align: right;
+  font-size: 1.25rem;
+}
+
 .consultation-form label {
   color: var(--text);
   font-size: 0.85rem;

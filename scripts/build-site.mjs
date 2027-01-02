@@ -49,7 +49,7 @@ async function build() {
       }
     }
   }
-  const folders = new Set(["css", "js", "img", "assets", "catalogo", "producto", "categoria", "Editables"]);
+  const folders = new Set(["css", "js", "img", "assets", "delivery", "catalogo", "producto", "categoria", "Editables"]);
   const files = new Set(["CNAME", "robots.txt", "site.webmanifest", ".nojekyll"]);
   for (const entry of await readdir(ROOT, { withFileTypes: true })) {
     if ((entry.isDirectory() && folders.has(entry.name)) || (entry.isFile() && (entry.name.endsWith(".html") || files.has(entry.name)))) {
@@ -59,7 +59,7 @@ async function build() {
       });
     }
   }
-  const args = [join(ROOT, "scripts/generate-pages.mjs"), "--output", stage];
+  const args = [join(ROOT, "scripts/generate-pages.mjs"), "--output", stage, "--publish-media"];
   if (previous) {
     const savedPrevious = join(dirname(stage), `${stage.split(sep).pop()}.previous.json`);
     await writeFile(savedPrevious, JSON.stringify(previous));
